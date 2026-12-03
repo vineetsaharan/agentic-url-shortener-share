@@ -226,15 +226,19 @@ public final class ConsoleReviewer implements Reviewer {
         }
     }
 
-    /** Empties the keyboard buffer of complete lines, and says so, because a silently dropped answer looks like a hang. */
+    /** Empties whatever is waiting to be read, and says so, because a silently dropped answer looks like a hang. */
     private void discardTypedAhead(PrintStream out) {
         if (!discardTypedAhead) {
             return;
         }
         int ignored = 0;
         try {
-            while (in.ready() && in.readLine() != null) {
-                ignored++;
+            int next = 0;
+            while (next >= 0 && in.ready()) {
+                next = in.read();
+                if (next == '\n') {
+                    ignored++;
+                }
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
