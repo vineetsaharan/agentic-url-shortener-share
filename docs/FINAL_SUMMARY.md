@@ -123,7 +123,9 @@ failure instead of theorising, checking CI before calling a push clean, and brea
 
 ## 8. Limitations, in one place
 
-1. Agents replay recorded answers; no live model. (Section 1.)
+1. Agents replay recorded answers; no live model. (Section 1.) So a different requirement cannot be built: the three scenarios are
+   fixed. `--request` changes the text that is scored for vagueness, but the questions and the one supported change are still the
+   prepared login-security ones.
 2. Scale and availability targets are an argument, not a result: one machine, one instance, in-memory database, 200 requests per second.
 3. PostgreSQL is covered by the functional tests in CI (version 17 only), not under load. The Compose stack and the monitoring were checked by hand on one machine, not by CI; there is no runbook, no alert receiver and no monitoring of the orchestrator.
 4. No Cucumber features and no penetration test. Static analysis is pattern matching only (SpotBugs with Find Security Bugs, whose rule set dates from April 2025), and CodeQL's results have not been reviewed (it did not run during development). The dependency scan covers known, fixable HIGH and CRITICAL advisories only, and coverage is measured for the Java modules, not the dashboard.
@@ -134,6 +136,8 @@ failure instead of theorising, checking CI before calling a push clean, and brea
 9. Click events queued at a crash are lost; a rollback does not survive a resume; resume is refused inside workspace-changing steps.
 10. Rate limits are per instance; there is no circuit breaker; passkeys and a durable click log are not built.
 11. Accessibility was checked by automated rules in one browser, not by people or screen readers.
+12. Generated code is not isolated. It is built and tested in a separate folder, with the same operating-system access as the program
+    that runs it. This must be fixed before a live model writes code.
 
 **A finding that was acted on:** Spring Boot 3.5 and Spring Framework 6.2 appeared to be out of open-source support (their last releases
 were from June 2026), and three CRITICAL Spring Framework advisories had a fix only in Spring Framework 7, that is Spring Boot 4. They

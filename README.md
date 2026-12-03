@@ -206,7 +206,7 @@ reviewed, and cannot be followed here.
 
 ## Status and honest limits
 
-Built and tested: the orchestrator core, policy engine, metrics, sandboxed workspace with rollback, codebase and impact analysis,
+Built and tested: the orchestrator core, policy engine, metrics, a separate workspace folder with rollback (not a security sandbox), codebase and impact analysis,
 the shortener (v1 and v2), the three runnable scenarios, and the REST API and Angular dashboard over them.
 
 Also built since: database-backed run state with resume after a crash, the gateway, a small web page for the shortener, tests that

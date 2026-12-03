@@ -391,3 +391,8 @@ Format: **what was wrong**, **how it was caught**, **fix**.
     written by hand, while section 7 of the same summary says an AI assistant wrote most of the repository. What was meant is that no
     agent produces it during a run. *Caught by:* re-reading the two sections side by side before publishing. *Fix:* both now say it was
     written in advance with an AI coding assistant.
+62. **"Sandbox" read as protection it does not give.** `TESTING.md` said the risk of building agent-written code was covered by the
+    sandbox, and `ARCHITECTURE.md` said agents could not touch anything outside it. The workspace only contains where agents' files
+    are written; the Maven build runs that code with the same access as the program that started it. *Caught by:* reading the build
+    runner while estimating what a live model would need. *Fix:* the documents now say it is a folder, not a security boundary, and
+    list the missing isolation as a limitation. No code changed.

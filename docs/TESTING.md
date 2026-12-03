@@ -126,8 +126,10 @@ pattern in new code is still reported, and says why it is safe. The ones worth a
 - **Possible regex denial of service in the secrets rule.** Rather than reason about it, `NoSecretsRuleSpeedTest` feeds megabyte-sized
   hostile inputs to every pattern and requires each to finish in seconds. All finish in well under one second.
 - **Command injection in the build runner.** The command is the Maven wrapper with fixed arguments in a folder the program creates. The
-  real risk is what the build then executes, which is agent-written code; that is covered by the sandbox and by the rule that sends any
-  change to the build file to a person.
+  real risk is what the build then executes, which is agent-written code, and that is **not isolated**: the "sandbox" is a separate
+  folder, and the build runs with the same operating-system access as the program that started it, much of that code unread by a person.
+  The rule that sends any change to the build file to a person narrows the risk but does not remove it. It is accepted only because
+  today the agents' output is prepared in advance (FINAL_SUMMARY, limitations).
 - **CRLF injection in log lines.** Safe only because every service writes structured JSON logs, where a newline is escaped. If logging
   is switched to plain text this exception stops being valid, and the file says so.
 - **The shortener's own sources.** Nothing in `shortener-service` was changed: those sources are compared with the frozen v1 baseline by

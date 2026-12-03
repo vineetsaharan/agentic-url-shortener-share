@@ -224,7 +224,7 @@ outside the grant fails the attempt.
 | Read the artifacts they are given | Read or write outside their grant |
 | Propose artifacts, and propose plan additions | Store an artifact, or add a step, without the engine and a person |
 | Be retried with feedback, or replaced by a fallback | Approve, answer a question, or change a gate or policy |
-| Run builds and tests in the sandbox | Touch anything outside the sandbox workspace |
+| Have their files built and tested in the sandbox folder | Hand in a file that lands outside the sandbox folder |
 | | Edit the audit log or the journal |
 
 | People | The engine never does on their behalf |
@@ -239,7 +239,9 @@ outside the grant fails the attempt.
   runs are repeatable and free. A live provider would implement the same interface; it is **not built**. What is replayed is
   the agents' words; the workflow engine, policy checks, impact analysis, builds, audit log and metrics are real (see SCENARIOS.md).
 - **Workspace.** A sandbox folder with snapshot and restore (build output excluded), path containment, and a Maven runner with a
-  timeout. Generated code is built and tested there before anything is called done.
+  timeout. Generated code is built and tested there before anything is called done. It is a folder, **not a security boundary**:
+  the limits above apply to the files agents hand in, not to what that code can do while it is built and tested. A live provider
+  would need the build isolated (for example in a container with no secrets and no network) first.
 - **Codebase reasoning.** For brownfield work, JavaParser reads the real source and builds a model of types, dependencies, endpoints,
   entities and tables; the impact analysis ends in machine-readable scope lines, and a gate holds every later change to them.
 
