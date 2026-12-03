@@ -7,7 +7,7 @@ Decisions agreed at project kickoff. Each later change to a decision gets a date
 | D1 | What is being built | An **agentic SDLC orchestrator** (graded layer) that builds, validates and governs a **URL shortener** (subject layer) | The assessment grades orchestration, governance and traceability; the shortener is the work item |
 | D2 | Language / framework | Java 21, Spring Boot 4 (3.5 until D54), Maven | Matches the target team's stack |
 | D3 | Agent brain | Hybrid: `ModelProvider` interface with a **deterministic scripted provider** as default and an optional **Claude provider** (key via env var) | Reproducible demos and tests; real-LLM path available without making tests non-deterministic or costly |
-| D4 | Who writes the baseline shortener | Written by hand and reviewed; the greenfield run reproduces and validates it through the orchestrator; brownfield runs modify it | Quality of the subject system must not depend on LLM luck |
+| D4 | Who writes the baseline shortener | Written in advance with an AI coding assistant, not produced by an agent during a run; the greenfield run reproduces and validates it through the orchestrator; brownfield runs modify it | Quality of the subject system must not depend on LLM luck |
 | D5 | Human approval UX | CLI + REST API + **Angular** dashboard | CLI/REST drive tests and scripts; dashboard serves reviewers; Angular matches the role description |
 | D6 | Persistence | PostgreSQL (Docker Compose) as primary; H2 for zero-setup and tests; Flyway migrations; append-only hash-chained JSONL audit log | Same migrations on both; tamper-evident audit trail |
 | D7 | Orchestrator vs shortener data | Separate databases | Separate systems; makes schema-change approval in the brownfield scenario realistic |

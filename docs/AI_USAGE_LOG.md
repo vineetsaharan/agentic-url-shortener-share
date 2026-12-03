@@ -387,3 +387,7 @@ Format: **what was wrong**, **how it was caught**, **fix**.
     commit's author, so the report stopped being true and nobody noticed. *Caught by:* listing every author on every ref before
     publishing, not only searching file contents. *Fix:* publish a single snapshot commit made with a no-reply address. A claim about
     history holds only until the next commit.
+61. **"Written by hand" for code an AI assistant wrote.** `FINAL_SUMMARY.md` section 2 and decision D4 said the baseline shortener was
+    written by hand, while section 7 of the same summary says an AI assistant wrote most of the repository. What was meant is that no
+    agent produces it during a run. *Caught by:* re-reading the two sections side by side before publishing. *Fix:* both now say it was
+    written in advance with an AI coding assistant.

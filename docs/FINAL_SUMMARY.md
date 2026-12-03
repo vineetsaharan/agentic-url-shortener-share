@@ -24,8 +24,8 @@ product. What is demonstrated is how agents are *governed*, not how well a model
 ## 2. Plan and rationale
 
 The work was ordered by what the assessment rewards. The orchestrator was built first and given most of the effort (it is the
-"critical differentiator"); the shortener was written by hand, carefully, as the stable subject the agents work on, so the quality of
-the product never depends on a model's luck.
+"critical differentiator"); the shortener was written in advance with an AI coding assistant (section 7), not produced by an agent
+during a run, as the stable subject the agents work on, so the quality of the product never depends on a model's luck.
 
 | Step | What | Why in this order |
 |------|------|-------------------|
