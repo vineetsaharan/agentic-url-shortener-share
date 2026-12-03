@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -15,6 +16,7 @@ import org.springframework.test.web.reactive.server.EntityExchangeResult;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 import java.io.IOException;
+import java.net.URI;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -58,6 +60,15 @@ class GatewayRoutingTest {
 
     private static String bearer(String token) {
         return "Bearer " + token;
+    }
+
+    @Test
+    void spellingTheLinkListDifferentlyStillNeedsATokenAtTheEdge(@LocalServerPort int port) {
+        for (String spelling : new String[] {"/%75rls", "/%75rls/abc123/analytics", "/urls;x=1"}) {
+            client.get().uri(URI.create("http://localhost:" + port + spelling)).exchange().expectStatus().isUnauthorized();
+        }
+
+        assertThat(shortener.requests()).isEmpty();
     }
 
     // ------------------------------------------------------------ routing

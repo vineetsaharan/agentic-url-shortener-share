@@ -8,8 +8,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.server.PathContainer;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.pattern.PathPattern;
+import org.springframework.web.util.pattern.PathPatternParser;
 
 import java.io.IOException;
 import java.util.Optional;
@@ -23,6 +26,7 @@ public class ReviewerAuthFilter extends OncePerRequestFilter {
 
     public static final String REVIEWER_ATTRIBUTE = "orchestrator.reviewer";
     private static final String PREFIX = "Bearer ";
+    private static final PathPattern API = PathPatternParser.defaultInstance.parse("/api/**");
 
     private final ReviewerDirectory directory;
     private final ObjectMapper mapper;
@@ -32,9 +36,14 @@ public class ReviewerAuthFilter extends OncePerRequestFilter {
         this.mapper = mapper;
     }
 
+    /**
+     * Matched with the router's own matcher, which reads an address decoded and without {@code ;name=value} parts. Comparing
+     * the raw text let {@code /%61pi/runs} past this check and still reach the controller.
+     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/");
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return !API.matches(PathContainer.parsePath(path));
     }
 
     @Override

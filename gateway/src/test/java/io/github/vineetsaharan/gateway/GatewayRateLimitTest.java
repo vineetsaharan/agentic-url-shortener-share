@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -13,6 +14,7 @@ import org.springframework.test.web.reactive.server.EntityExchangeResult;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 import java.io.IOException;
+import java.net.URI;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,6 +53,9 @@ class GatewayRateLimitTest {
 
     @Autowired
     WebTestClient client;
+
+    @LocalServerPort
+    int port;
 
     private static String newClient() {
         return "10." + (int) (Math.random() * 250) + "." + (int) (Math.random() * 250) + "." + (int) (Math.random() * 250);
@@ -118,6 +123,35 @@ class GatewayRateLimitTest {
 
         create(me).expectStatus().isEqualTo(429);
         login(me).expectStatus().isOk();
+    }
+
+    /** The router decodes an address before matching it, so the limit has to be chosen from the same reading of it. */
+    @Test
+    void spellingASignInAddressDifferentlyDoesNotBuyALooserLimit() {
+        String me = newClient();
+        for (int i = 0; i < 2; i++) {
+            login(me).expectStatus().isOk();
+        }
+
+        for (String spelling : new String[] {"/%61uth/login", "/auth/%6Cogin", "/auth;x=1/login"}) {
+            post(spelling, me).expectStatus().isEqualTo(429);
+        }
+    }
+
+    @Test
+    void spellingTheCreateAddressDifferentlyDoesNotBuyALooserLimit() {
+        String me = newClient();
+        for (int i = 0; i < 2; i++) {
+            create(me).expectStatus().isCreated();
+        }
+
+        post("/%75rls", me).expectStatus().isEqualTo(429);
+    }
+
+    /** Sends the address exactly as written; the client would otherwise encode the percent sign a second time. */
+    private WebTestClient.ResponseSpec post(String rawPath, String from) {
+        return client.post().uri(URI.create("http://localhost:" + port + rawPath)).header("X-Forwarded-For", from)
+                .contentType(MediaType.APPLICATION_JSON).bodyValue("{}").exchange();
     }
 
     @Test

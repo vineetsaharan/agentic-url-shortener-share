@@ -101,6 +101,7 @@ Known limits of the scanning:
 
 * **A scan only knows published advisories.** A clean result means no known, fixable HIGH or CRITICAL vulnerability, not that the code is secure.
 * **CodeQL did not run during development**, because the repository was private. SpotBugs with Find Security Bugs (D51) ran instead.
+  CodeQL first ran when the repository was published (TESTING section 2c).
 * **Dependabot update pull requests are switched off** (`open-pull-requests-limit: 0`) while the repository is a submission under review. The dependency scan still runs.
 * **The scan reads the dependency tree Maven resolves and the npm lock file.** It does not inspect built artifacts, and the container images the Compose stack builds locally (D62) are not scanned.
 * **Dependabot alerts are not enabled** on the repository. That is a repository setting, left for its owner to decide.

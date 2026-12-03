@@ -40,7 +40,7 @@ class JwtAuthFilter implements WebFilter {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
-        String path = request.getPath().value();
+        String path = RoutedPath.of(request);
         Requirement requirement = requirementFor(request.getMethod(), path);
         String header = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
 

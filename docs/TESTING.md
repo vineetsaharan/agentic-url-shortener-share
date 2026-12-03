@@ -11,11 +11,11 @@ and, as importantly, what they do not.
 | `orchestrator-core` | 204 | Graph validation, state machine, engine (retries, fallback, rollback, safe-stop, approvals, questions, plan growth, resume), policy rules, audit chain, artifact store, metrics, run journal |
 | `agents` | 124 | Agent grants, scripted provider, workspace sandbox, codebase and impact analysis, the three scenario workflows end to end with a stubbed build, the dependency allowlist |
 | `cli` | 38 | The shared runner, console reviewer, reports, and crash-and-resume of real scenarios |
-| `orchestrator-api` | 84 | REST API against the real engine, authentication, resume and restart, the JDBC journal; 38 of these are the same tests again on a real PostgreSQL |
+| `orchestrator-api` | 86 | REST API against the real engine, authentication, resume and restart, the JDBC journal; 39 of these are the same tests again on a real PostgreSQL |
 | `shortener-service` | 233 | The product's HTTP API, code generation, caching, analytics, accounts, password policy, risk-based sign-in; 68 of these are the same tests again on a real PostgreSQL |
-| `gateway` | 52 | Routing, token checks, rate limits, trusted headers, failure behaviour, and serving the shortener's web page (the page is also used by hand in a browser; there is no automated browser test of it) |
+| `gateway` | 55 | Routing, token checks, rate limits, trusted headers, failure behaviour, and serving the shortener's web page (the page is also used by hand in a browser; there is no automated browser test of it) |
 | `dashboard` | 35 | Components and the API client, including automated accessibility checks |
-| **Total** | **770** | plus the Gatling load test, which is a gate with its own thresholds |
+| **Total** | **775** | plus the Gatling load test, which is a gate with its own thresholds |
 
 Counts are what the build reports at the time of writing. Run `./mvnw verify` for the current figure.
 
@@ -136,12 +136,29 @@ pattern in new code is still reported, and says why it is safe. The ones worth a
   the brownfield replay tests, so a change would have to be made in both places. One real but harmless finding there (two response maps
   not copied) is deferred for that reason and recorded as a deferral, not as safe.
 - **The 18 endpoint markers.** They ask a person to confirm each endpoint is protected. That was done against the code: all ten
-  orchestrator endpoints are under `/api/`, which the reviewer filter covers in full, and the eight shortener endpoints match its
-  security rules and the API contract.
+  orchestrator endpoints are under `/api/`, and the eight shortener endpoints match its security rules and the API contract. That
+  review said the reviewer filter covered `/api/` in full, which was **wrong**: it compared the raw address, so `/%61pi/runs` was
+  answered without a token (section 2c; fixed).
 
 What this does and does not show: it is a static check of this repository's own code for known bug and weakness patterns. It does not
-replace CodeQL (still waiting for a public repository), has no knowledge of the application's logic, and passes code that is wrong in
-ways no pattern describes.
+replace CodeQL (section 2c), has no knowledge of the application's logic, and passes code that is wrong in ways no pattern
+describes.
+
+### 2c. CodeQL, first run on 2026-12-03
+
+CodeQL runs only on a public repository, so it first ran when this one was published. It reported five findings:
+
+| Finding | Judgement, from reading the code |
+|---------|----------------------------------|
+| `java/spring-disabled-csrf-protection`, twice, shortener | Accepted: no cookies or sessions; a caller must send a token, which a browser does not add by itself |
+| `java/log-injection`, twice, orchestrator | Accepted: logs are structured JSON, where a newline is escaped |
+| `java/user-controlled-bypass`, reviewer token check | The reported line is an ordinary token check |
+
+Reading around the last one found two real flaws that no tool had reported. Both compared the raw request path while the router
+matches the decoded one. The orchestrator answered reads such as `/%61pi/runs` without a token (writes were still refused, because
+they need the reviewer's name), and the gateway gave `/%61uth/login` the general rate limit instead of the sign-in limit. Both were
+reproduced against running servers, fixed by matching the path the way the router does, covered by tests that failed first, and
+tried again against running servers. The five findings are still listed as open on GitHub.
 
 ## 3. What the tests prove about the things people worry about
 
@@ -256,9 +273,8 @@ scale targets are an argued design (ARCHITECTURE.md section 8), not a measured r
   performs. A live provider is not built.
 - **Real browsers other than headless Chrome, and real screen readers.** Automated accessibility checks catch a subset of problems.
 - **Failure of the disk or the audit file's writer mid-write.** Opening a log with a torn last line is refused rather than repaired.
-- **CodeQL.** It is written (`.github/workflows/codeql.yml`) but did not run during development: code scanning is not available
-  on a private repository, so the job was skipped. SpotBugs with Find Security Bugs (section 2b) is what ran; they look for
-  overlapping but different things. CodeQL's configuration and findings have not been reviewed.
+- **CodeQL during development.** Code scanning is not available on a private repository, so it first ran at publication (section
+  2c). Its findings were read once; its configuration has not been tuned.
 - **Security testing beyond what is listed.** No penetration test has been done. The dependency scan (section 6) finds *known, fixable*
   HIGH and CRITICAL advisories in declared dependencies; it says nothing about flaws in this repository's own code.
 - **Load figures from GitHub's runners.** The weekly load-test workflow passed in the private repository where the work was done,

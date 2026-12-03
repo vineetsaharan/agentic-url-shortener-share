@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -84,6 +85,16 @@ class RunApiTest {
         mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON).content("{\"scenario\":\"greenfield\"}"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/metrics")).andExpect(status().isUnauthorized());
+    }
+
+    /** The router decodes an address before matching it, so the token check has to read it the same way. */
+    @Test
+    void spellingAnAddressDifferentlyDoesNotSkipTheTokenCheck() throws Exception {
+        for (String spelling : List.of("/%61pi/runs", "/a%70i/metrics", "/api;x=1/runs", "/%61pi/runs/any-run",
+                "/%61pi/runs/any-run/events", "/%61pi/runs/any-run/report")) {
+            int answered = mvc.perform(get(URI.create(spelling))).andReturn().getResponse().getStatus();
+            assertThat(answered).as(spelling).isEqualTo(401);
+        }
     }
 
     @Test

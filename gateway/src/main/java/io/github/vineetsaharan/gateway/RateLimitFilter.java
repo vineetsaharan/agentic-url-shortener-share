@@ -52,7 +52,7 @@ class RateLimitFilter implements WebFilter {
     }
 
     private static Kind classify(ServerHttpRequest request) {
-        String path = request.getPath().value();
+        String path = RoutedPath.of(request);
         if (HttpMethod.POST.equals(request.getMethod())) {
             if (path.startsWith("/auth/")) {
                 return Kind.LOGIN;

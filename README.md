@@ -133,7 +133,7 @@ and only one of the alert rules has been seen to fire; see SETUP section 5a.
 ## Test
 
 ```bash
-./mvnw verify                               # about 735 Java tests across all modules
+./mvnw verify                               # about 740 Java tests across all modules
 ./mvnw -Pcoverage verify                    # the same, with JaCoCo coverage; fails if a module is under 80% of lines
 ./mvnw -DskipTests -Pstatic-analysis verify # SpotBugs with Find Security Bugs; fails on any unexplained finding
 cd dashboard && npx ng test --watch=false   # 35 dashboard tests, including axe accessibility checks (needs Chrome)
@@ -148,7 +148,8 @@ tests in headless Chrome (`npm run test:ci`, which includes the axe accessibilit
 [spotbugs-exclude.xml](spotbugs-exclude.xml).
 `.github/workflows/security.yml` scans every dependency for known, fixable HIGH and CRITICAL vulnerabilities on each push and pull
 request and every Monday. `.github/workflows/codeql.yml` is a CodeQL static analysis that **only runs on a public repository**
-(code scanning is not available on a private one). It did not run during development, so its results have not been reviewed.
+(code scanning is not available on a private one). It first ran at publication; its findings and what they led to are in
+[docs/TESTING.md](docs/TESTING.md), section 2c.
 `.github/dependabot.yml` is configured for Maven, npm and the workflows, with update pull requests currently switched off.
 
 ### Load test
@@ -212,8 +213,8 @@ the shortener (v1 and v2), the three runnable scenarios, and the REST API and An
 Also built since: database-backed run state with resume after a crash, the gateway, a small web page for the shortener, tests that
 also run against a real PostgreSQL, a Docker Compose stack for local runs, and optional Prometheus and Grafana monitoring.
 
-Not built yet: a runbook, monitoring of the orchestrator, a live-LLM provider, passkeys, Cucumber
-features, and a reviewed CodeQL analysis (its workflow runs only on a public repository and did not run during development; SpotBugs did). The agents replay recorded answers, so the demos show governance and control
+Not built yet: a runbook, monitoring of the orchestrator, a live-LLM provider, passkeys and Cucumber
+features. No penetration test has been done. The agents replay recorded answers, so the demos show governance and control
 flow, not a model inventing the code. Redirect latency was measured only against in-memory H2 on one laptop at 200 requests/s;
 load on PostgreSQL (its functional tests do run on a real PostgreSQL in CI), a separate network, and the 1-billion-URL /
 100-million-user scale have not been tested, so the scale targets are a design argument, not a result. The build-and-test and weekly load-test workflows passed on GitHub in the private repository where the

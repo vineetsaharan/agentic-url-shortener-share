@@ -415,3 +415,9 @@ Format: **what was wrong**, **how it was caught**, **fix**.
     `static-analysis` profile that CI also runs, and pushed; SpotBugs rejected reading lines only to count and drop them, and CI was
     red on `main` for that commit. *Caught by:* watching the CI run. *Fix:* drain character by character; run the same two commands
     CI runs before pushing, not only the first.
+67. **Security checks that read a different address from the router.** The orchestrator's token filter and the gateway's token and
+    rate-limit filters compared the raw request path, while routing matches the decoded one. `/%61pi/runs` was answered without a
+    token, and `/%61uth/login` escaped the sign-in rate limit. `TESTING.md` even said the filter had been checked against the code and
+    covered `/api/` in full; every test spelled each address the ordinary way. *Caught by:* reading around an unrelated CodeQL
+    finding after publication, then trying encoded addresses against running servers. *Fix:* match with the router's own path
+    handling; tests for each filter that failed first. Published code carried the flaw for a short time; nothing was deployed.
