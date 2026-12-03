@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>URL shortener</title>
+  <link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+  <header class="top">
+    <h1>URL shortener</h1>
+    <p class="who" id="who" hidden>
+      Signed in as <strong id="who-name"></strong>
+      <button type="button" id="sign-out" class="link-button">Sign out</button>
+    </p>
+  </header>
+
+  <main>
+    <section aria-labelledby="shorten-title">
+      <h2 id="shorten-title">Shorten a link</h2>
+      <form id="shorten-form" novalidate>
+        <label for="long-url">Long web address</label>
+        <input id="long-url" name="long_url" type="text" inputmode="url" autocomplete="off" required maxlength="2048"
+               placeholder="https://example.com/a/very/long/address">
+
+        <div class="row">
+          <div>
+            <label for="alias">Custom name <span class="optional">(optional)</span></label>
+            <input id="alias" name="custom_alias" type="text" autocomplete="off" maxlength="30"
+                   pattern="[A-Za-z0-9_\-]{3,30}" aria-describedby="alias-help">
+            <p class="help" id="alias-help">3 to 30 letters, digits, <code>-</code> or <code>_</code>. Leave empty to get a random one.</p>
+          </div>
+          <div>
+            <label for="expires">Expires <span class="optional">(optional)</span></label>
+            <input id="expires" name="expiration_date" type="datetime-local" aria-describedby="expires-help">
+            <p class="help" id="expires-help">After this time the link answers "gone".</p>
+          </div>
+        </div>
+
+        <button type="submit" id="shorten-button">Shorten</button>
+        <p class="note">Links made while you are signed out belong to nobody, so they will not appear in your list.</p>
+      </form>
+
+      <p id="shorten-error" class="error" role="alert" hidden></p>
+      <div id="result" class="result" role="status" aria-live="polite" hidden>
+        <p>Your short link:</p>
+        <p class="short-link"><a id="result-link" rel="noopener"></a></p>
+        <button type="button" id="copy-result">Copy</button>
+        <span id="copy-state" class="help"></span>
+      </div>
+    </section>
+
+    <section aria-labelledby="links-title">
+      <h2 id="links-title">Your links</h2>
+
+      <div id="signed-out">
+        <p>Sign in to see the links you made and how often each one was clicked.</p>
+
+        <form id="auth-form" novalidate>
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" autocomplete="username" required maxlength="64">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+          <div class="buttons">
+            <button type="submit" id="sign-in">Sign in</button>
+            <button type="button" id="register" class="secondary">Create account</button>
+          </div>
+        </form>
+
+        <form id="code-form" novalidate hidden>
+          <p>This looks like a new device, so a one-time code is needed.</p>
+          <p class="help">On a local setup the code is written to the shortener's log: run <code>docker compose logs shortener</code> and look for it.</p>
+          <label for="code">One-time code</label>
+          <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="12">
+          <div class="buttons">
+            <button type="submit">Confirm</button>
+            <button type="button" id="code-cancel" class="secondary">Cancel</button>
+          </div>
+        </form>
+
+        <p id="auth-error" class="error" role="alert" hidden></p>
+        <p id="auth-info" class="info" role="status" aria-live="polite" hidden></p>
+      </div>
+
+      <div id="signed-in" hidden>
+        <div class="buttons">
+          <button type="button" id="refresh" class="secondary">Refresh</button>
+          <span id="refreshed" class="help"></span>
+        </div>
+        <p id="links-error" class="error" role="alert" hidden></p>
+        <p id="links-empty" hidden>You have not made any links yet. Shorten one above.</p>
+        <div class="table-wrap">
+          <table id="links-table" hidden>
+            <caption class="visually-hidden">Your short links and their click counts</caption>
+            <thead>
+              <tr>
+                <th scope="col">Short link</th>
+                <th scope="col">Original address</th>
+                <th scope="col" class="num">Clicks</th>
+                <th scope="col">Created</th>
+                <th scope="col">Expires</th>
+              </tr>
+            </thead>
+            <tbody id="links-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,322 @@
+openapi: 3.0.3
+info:
+  title: Agentic orchestrator API
+  version: 0.1.0
+  description: |
+    Starts governed workflow runs, shows how they are going, and lets a named reviewer decide the approvals and answer
+    the questions that runs wait on. The engine never decides these itself.
+
+    Every request needs `Authorization: Bearer <token>`. Each reviewer has their own token, and the reviewer's name is
+    taken from the token, never from the request body, so a decision cannot be filed under someone else's name.
+    Errors are RFC 7807 problem responses.
+servers:
+  - url: http://localhost:8090
+security:
+  - reviewerToken: []
+paths:
+  /api/runs:
+    get:
+      summary: List runs, newest first
+      responses:
+        '200':
+          description: Runs held by this process plus the newest others remembered in the run database, up to 200
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RunSummary' }
+    post:
+      summary: Start a run
+      description: |
+        The run proceeds in the background. Runs started here are always reviewed by people: there is no automatic
+        approval. Only a few runs may be active at once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartRun' }
+      responses:
+        '202':
+          description: Accepted; poll the run for progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunSummary' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '429':
+          description: Too many active runs
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/runs/{runId}:
+    get:
+      summary: One run, with its plan, node states and everything waiting on a person
+      parameters:
+        - { $ref: '#/components/parameters/runId' }
+      responses:
+        '200':
+          description: The run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/runs/{runId}/events:
+    get:
+      summary: Audit entries of the run in order
+      description: Pass the last `seq` seen as `after` to receive only newer entries.
+      parameters:
+        - { $ref: '#/components/parameters/runId' }
+        - { name: after, in: query, required: false, schema: { type: integer, format: int64, default: -1 } }
+      responses:
+        '200':
+          description: Entries after `after`
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AuditEntry' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/runs/{runId}/approvals/{nodeId}:
+    post:
+      summary: Approve or reject what a node proposes
+      parameters:
+        - { $ref: '#/components/parameters/runId' }
+        - { $ref: '#/components/parameters/nodeId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Decision' }
+      responses:
+        '204': { description: Recorded under the authenticated reviewer's name }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: Nothing is waiting for approval on that node
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/runs/{runId}/questions/{nodeId}:
+    post:
+      summary: Answer the questions a node is waiting on
+      parameters:
+        - { $ref: '#/components/parameters/runId' }
+        - { $ref: '#/components/parameters/nodeId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Answers' }
+      responses:
+        '204': { description: Recorded under the authenticated reviewer's name }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: No questions are waiting on that node
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/runs/{runId}/stop:
+    post:
+      summary: Safe-stop the run
+      parameters:
+        - { $ref: '#/components/parameters/runId' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StopRequest' }
+      responses:
+        '202': { description: The run is stopping }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: The run has already finished
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/runs/{runId}/resume:
+    post:
+      summary: Continue an interrupted or safe-stopped run
+      description: |
+        A run is INTERRUPTED when the service stopped while it was in progress, and STOPPED when it was safe-stopped. Either
+        can be continued from what the run database and the run's own audit log hold. Nothing resumes on its own: a named
+        reviewer asks for it, and the request is recorded in the audit log under that name.
+
+        Steps that finished are kept and not run again. Everything else runs again from the start, and anything that was
+        waiting for a person is asked again about the freshly produced output. The call returns once the run is back up.
+
+        It is refused, leaving the run as it was, when resuming would mean guessing: the audit log fails verification,
+        approved plan growth cannot be reproduced from it, or a step that may have changed the workspace was interrupted
+        part-way and cannot be undone (start a new run instead). The reason is in the response.
+      parameters:
+        - { $ref: '#/components/parameters/runId' }
+      responses:
+        '202':
+          description: The run is running again
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunSummary' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: The run is not interrupted or stopped, someone else resumed it first, or resuming was refused
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: Too many active runs
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/runs/{runId}/report:
+    get:
+      summary: The written report of a finished run
+      parameters:
+        - { $ref: '#/components/parameters/runId' }
+      responses:
+        '200':
+          description: Markdown
+          content:
+            text/markdown:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: The run has not finished
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/metrics:
+    get:
+      summary: Reliability figures over finished runs, including recent ones remembered from before a restart
+      responses:
+        '200':
+          description: Success rate, retries, rollbacks, recovery time and latency, from the audit logs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Metrics' }
+components:
+  securitySchemes:
+    reviewerToken:
+      type: http
+      scheme: bearer
+  parameters:
+    runId: { name: runId, in: path, required: true, schema: { type: string } }
+    nodeId: { name: nodeId, in: path, required: true, schema: { type: string } }
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+    StartRun:
+      type: object
+      required: [scenario]
+      properties:
+        scenario: { type: string, enum: [greenfield, brownfield, ambiguous] }
+        request:
+          type: string
+          maxLength: 500
+          description: The change request; used by the ambiguous scenario only, which defaults to "Make login more secure"
+    RunSummary:
+      type: object
+      properties:
+        id: { type: string }
+        scenario: { type: string }
+        state: { type: string, enum: [RUNNING, SUCCEEDED, FAILED, STOPPED, INTERRUPTED, ERROR] }
+        reason: { type: string }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        waitingOnPerson: { type: boolean }
+    RunDetail:
+      allOf:
+        - $ref: '#/components/schemas/RunSummary'
+        - type: object
+          properties:
+            nodes:
+              type: array
+              items: { $ref: '#/components/schemas/Node' }
+            approvals:
+              type: array
+              items: { $ref: '#/components/schemas/Approval' }
+            questions:
+              type: array
+              items: { $ref: '#/components/schemas/QuestionSet' }
+            auditEntries: { type: integer }
+            auditChainValid: { type: boolean, nullable: true, description: Known once the run has finished }
+            metrics: { $ref: '#/components/schemas/Metrics' }
+    Node:
+      type: object
+      properties:
+        id: { type: string }
+        description: { type: string }
+        dependsOn: { type: array, items: { type: string } }
+        highImpact: { type: boolean }
+        state: { type: string }
+    Approval:
+      type: object
+      properties:
+        nodeId: { type: string }
+        requestedBy: { type: string }
+        requestedAt: { type: string, format: date-time }
+        planSummary: { type: string }
+        proposed:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              content: { type: string }
+    QuestionSet:
+      type: object
+      properties:
+        nodeId: { type: string }
+        askedBy: { type: string }
+        requestedAt: { type: string, format: date-time }
+        questions:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              text: { type: string }
+              context: { type: string }
+              options: { type: array, items: { type: string } }
+    Decision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+        comment: { type: string, maxLength: 1000 }
+    Answers:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: object
+          additionalProperties: { type: string }
+    StopRequest:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 300 }
+    AuditEntry:
+      type: object
+      properties:
+        seq: { type: integer, format: int64 }
+        timestamp: { type: string, format: date-time }
+        type: { type: string }
+        nodeId: { type: string, nullable: true }
+        actor: { type: string }
+        data:
+          type: object
+          additionalProperties: { type: string }
+        hash: { type: string }
+    Metrics:
+      type: object
+      description: Reliability metrics; durations are ISO-8601 (for example PT1.5S)
+      additionalProperties: true

@@ -1,0 +1,513 @@
+/* Colour tokens. Dark mode follows the system setting. State colours always travel with a word and a symbol. */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1b1f24;
+  --muted: #4d5663;
+  --border: #c9ced6;
+  --accent: #0b5cad;
+  --accent-text: #ffffff;
+  --danger: #a4262c;
+  --danger-text: #ffffff;
+  --focus: #0b5cad;
+
+  --good-bg: #dff3e4;
+  --good-fg: #0e4a1f;
+  --bad-bg: #fbe0e0;
+  --bad-fg: #6e1217;
+  --active-bg: #dbeafe;
+  --active-fg: #0a3d7a;
+  --waiting-bg: #fdecc8;
+  --waiting-fg: #5a3b00;
+  --idle-bg: #e8ebef;
+  --idle-fg: #343b45;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171b;
+    --surface: #1d2127;
+    --text: #e8eaed;
+    --muted: #b4bbc6;
+    --border: #3b424c;
+    --accent: #6cb0ff;
+    --accent-text: #0a1624;
+    --danger: #ff8a8f;
+    --danger-text: #230a0b;
+    --focus: #8cc4ff;
+
+    --good-bg: #17381f;
+    --good-fg: #b9ecc6;
+    --bad-bg: #431a1d;
+    --bad-fg: #ffc9cb;
+    --active-bg: #14304f;
+    --active-fg: #c3defc;
+    --waiting-bg: #4a3606;
+    --waiting-fg: #ffe2a6;
+    --idle-bg: #2a2f37;
+    --idle-fg: #d3d8df;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+main:focus {
+  outline: none;
+}
+
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+  margin: 1.2em 0 0.5em;
+}
+
+h2 {
+  font-size: 1.35rem;
+}
+
+h3 {
+  font-size: 1.1rem;
+}
+
+h4 {
+  font-size: 1rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 8px 12px;
+  border: 2px solid var(--focus);
+  border-radius: 6px;
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: 8px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-weight: 650;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px 16px 16px;
+  margin: 12px 0;
+}
+
+.card.narrow {
+  max-width: 480px;
+  margin: 32px auto;
+}
+
+.card.attention {
+  border-color: var(--waiting-fg);
+  border-width: 2px;
+}
+
+label,
+legend {
+  display: block;
+  font-weight: 600;
+  margin: 14px 0 4px;
+}
+
+label.choice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 400;
+  margin: 6px 0;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+input[type='text'],
+input[type='password'],
+select,
+textarea {
+  width: 100%;
+  max-width: 560px;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+}
+
+button {
+  font: inherit;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--muted);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  min-height: 40px;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+button.danger {
+  background: var(--danger);
+  color: var(--danger-text);
+  border-color: var(--danger);
+  font-weight: 600;
+}
+
+button.link {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  min-height: 0;
+  padding: 0 6px;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.error {
+  color: var(--bad-fg);
+  background: var(--bad-bg);
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+.banner {
+  background: var(--waiting-bg);
+  color: var(--waiting-fg);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.run-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+}
+
+.run-header h2 {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.badge.good,
+.node.good rect {
+  background: var(--good-bg);
+  color: var(--good-fg);
+}
+.badge.bad {
+  background: var(--bad-bg);
+  color: var(--bad-fg);
+}
+.badge.active {
+  background: var(--active-bg);
+  color: var(--active-fg);
+}
+.badge.waiting {
+  background: var(--waiting-bg);
+  color: var(--waiting-fg);
+}
+.badge.idle {
+  background: var(--idle-bg);
+  color: var(--idle-fg);
+}
+
+pre.block {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  overflow: auto;
+  max-height: 360px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 0.85rem/1.45 ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+
+pre.report {
+  max-height: 600px;
+}
+
+details {
+  margin: 6px 0;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+th,
+td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+th[scope='row'] {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Metrics */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.tile dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.tile dd {
+  margin: 2px 0 0;
+  font-size: 1.4rem;
+  font-weight: 650;
+}
+
+/* Plan graph */
+.graph-scroll {
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+}
+
+.graph-scroll svg {
+  display: block;
+}
+
+.edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.node rect {
+  stroke: var(--border);
+  stroke-width: 1.5;
+  fill: var(--idle-bg);
+}
+
+.node.good rect {
+  fill: var(--good-bg);
+  stroke: var(--good-fg);
+}
+.node.bad rect {
+  fill: var(--bad-bg);
+  stroke: var(--bad-fg);
+}
+.node.active rect {
+  fill: var(--active-bg);
+  stroke: var(--active-fg);
+}
+.node.waiting rect {
+  fill: var(--waiting-bg);
+  stroke: var(--waiting-fg);
+}
+.node.selected rect {
+  stroke-width: 3.5;
+}
+
+.node [role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+
+.node [role='button']:focus-visible rect {
+  stroke: var(--focus);
+  stroke-width: 4;
+}
+
+.node text {
+  pointer-events: none;
+}
+
+.node-name {
+  font: 600 13px system-ui, sans-serif;
+}
+
+.node-state {
+  font: 12px system-ui, sans-serif;
+}
+
+.node.good text {
+  fill: var(--good-fg);
+}
+.node.bad text {
+  fill: var(--bad-fg);
+}
+.node.active text {
+  fill: var(--active-fg);
+}
+.node.waiting text {
+  fill: var(--waiting-fg);
+}
+.node.idle text {
+  fill: var(--idle-fg);
+}
+
+/* Timeline */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 420px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.timeline li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.timeline .time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.timeline .type {
+  font-weight: 650;
+}
+
+.timeline .node-tag {
+  background: var(--idle-bg);
+  color: var(--idle-fg);
+  border-radius: 4px;
+  padding: 0 6px;
+}
+
+@media (max-width: 600px) {
+  main {
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

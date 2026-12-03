@@ -1,0 +1,144 @@
+# Local run of the whole system: PostgreSQL, the shortener, the gateway in front of it, and the orchestrator API with its dashboard.
+#
+#   scripts/make-env.sh            (Windows: scripts\make-env.ps1)     creates .env with random secrets, once
+#   docker compose up --build                                          builds the images (several minutes the first time) and starts
+#
+# Then:  http://localhost:8000  the public edge (gateway), the only way into the shortener
+#        http://localhost:8090  the orchestrator API and dashboard; sign in with a reviewer token from .env
+#
+# This is for LOCAL runs. Nothing here is hardened for a shared or public environment: one database user, one-time sign-in codes written to
+# the log, secrets in a local .env. Ports are published on 127.0.0.1 only. See docs/SETUP.md.
+
+name: agentic-url-shortener
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  networks:
+    - backend
+
+services:
+  postgres:
+    <<: *service-defaults
+    # PostgreSQL 17, pinned by digest like the base images and the test image (tested against the same one).
+    image: postgres@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
+    # The image's own entrypoint needs a few privileges to hand the data directory to the postgres user.
+    cap_drop: []
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?missing - run scripts/make-env.sh (or .ps1) to create .env}"
+      POSTGRES_DB: shortener
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Creates the second database, on the first start only (an empty data volume).
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Over TCP on purpose: during the first start the image runs a temporary server that listens on a socket only, and that must not count.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d shortener"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  shortener:
+    <<: *service-defaults
+    build:
+      context: .
+      target: shortener
+    image: agentic-url-shortener/shortener:local
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      SHORTENER_DB_URL: jdbc:postgresql://postgres:5432/shortener
+      SHORTENER_DB_USER: app
+      SHORTENER_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SHORTENER_JWT_SECRET: "${SHORTENER_JWT_SECRET:?missing - run scripts/make-env.sh (or .ps1) to create .env}"
+      # The address people see in short links is the gateway's, not this service's.
+      SHORTENER_BASE_URL: http://localhost:${GATEWAY_PORT:-8000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The management port carries health and metrics and is never published.
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  gateway:
+    <<: *service-defaults
+    build:
+      context: .
+      target: gateway
+    image: agentic-url-shortener/gateway:local
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      SHORTENER_URL: http://shortener:8080
+      SHORTENER_JWT_SECRET: "${SHORTENER_JWT_SECRET:?missing - run scripts/make-env.sh (or .ps1) to create .env}"
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8000}:8000"
+    depends_on:
+      shortener:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8100/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  orchestrator:
+    <<: *service-defaults
+    build:
+      context: .
+      target: orchestrator
+    image: agentic-url-shortener/orchestrator:local
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      ORCHESTRATOR_DB_URL: jdbc:postgresql://postgres:5432/orchestrator
+      ORCHESTRATOR_DB_USER: app
+      ORCHESTRATOR_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      # Two named reviewers, because the scenarios ask for approvals from different people.
+      ORCHESTRATOR_REVIEWERS_ALICE: "${ORCHESTRATOR_TOKEN_ALICE:?missing - run scripts/make-env.sh (or .ps1) to create .env}"
+      ORCHESTRATOR_REVIEWERS_BOB: "${ORCHESTRATOR_TOKEN_BOB:?missing - run scripts/make-env.sh (or .ps1) to create .env}"
+      ORCHESTRATOR_REPOSITORY: /opt/repo
+      ORCHESTRATOR_RUNS_DIR: /data/runs
+      ORCHESTRATOR_DASHBOARDDIRECTORY: /opt/dashboard
+    ports:
+      - "127.0.0.1:${ORCHESTRATOR_PORT:-8090}:8090"
+    volumes:
+      # Each run's workspace, audit log and report.
+      - orchestrator-runs:/data/runs
+      # Maven and its downloads, so that only the first run of a scenario waits for them.
+      - maven-cache:/home/app/.m2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+networks:
+  backend:
+
+volumes:
+  postgres-data:
+  orchestrator-runs:
+  maven-cache:

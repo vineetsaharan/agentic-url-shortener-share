@@ -1,0 +1,48 @@
+name: Load test
+
+# Not run on every push: timings on shared runners are noisy, so a failure here is a prompt to look, not a merge gate.
+on:
+  workflow_dispatch:
+    inputs:
+      redirect_rate:
+        description: Redirect requests per second at full load
+        default: '200'
+      duration_seconds:
+        description: Seconds at full load
+        default: '60'
+  schedule:
+    - cron: '17 4 * * 1' # Mondays, 04:17 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  gatling:
+    name: Gatling against a fresh shortener
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Start the shortener, run the simulation, stop the shortener
+        # Fails the job when an assertion fails: redirect p95 under 100 ms, create p95 under 400 ms, no failed requests.
+        # Inputs reach the shell through the environment, never by text substitution, and must be plain numbers.
+        env:
+          REDIRECT_RATE: ${{ inputs.redirect_rate || '200' }}
+          DURATION_SECONDS: ${{ inputs.duration_seconds || '60' }}
+        run: |
+          [[ "$REDIRECT_RATE" =~ ^[0-9]{1,5}$ && "$DURATION_SECONDS" =~ ^[0-9]{1,4}$ ]] || { echo "Inputs must be whole numbers"; exit 2; }
+          scripts/run-load-test.sh "-DredirectRate=$REDIRECT_RATE" "-DdurationSeconds=$DURATION_SECONDS"
+      - name: Keep the Gatling report and the service log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gatling-report
+          path: |
+            load-tests/target/gatling/
+            load-tests/target/shortener.log
+          retention-days: 30

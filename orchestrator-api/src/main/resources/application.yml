@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: orchestrator-api
+  threads:
+    virtual:
+      enabled: true
+  # Run state lives here so a restarted service can resume a run. H2 in a local file needs no setup; point
+  # ORCHESTRATOR_DB_URL at PostgreSQL (jdbc:postgresql://host:5432/orchestrator) for anything shared. One service
+  # instance per database: at start-up it treats every run still marked RUNNING as belonging to a process that died.
+  datasource:
+    url: ${ORCHESTRATOR_DB_URL:jdbc:h2:file:./data/orchestrator;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH}
+    username: ${ORCHESTRATOR_DB_USER:sa}
+    password: ${ORCHESTRATOR_DB_PASSWORD:}
+  flyway:
+    enabled: true
+    # Not the default db/migration, so this never mixes with another service's migrations on a shared classpath.
+    locations: classpath:db/orchestrator
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: false
+
+server:
+  port: ${ORCHESTRATOR_PORT:8090}
+  # Never reveal stack traces or internals in error bodies; problem details are produced by the app.
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  structured:
+    format:
+      console: logstash
+
+orchestrator:
+  # Folder that holds scenarios/baseline. Run the service from the repository root, or set ORCHESTRATOR_REPOSITORY.
+  repository: ${ORCHESTRATOR_REPOSITORY:.}
+  runs-directory: ${ORCHESTRATOR_RUNS_DIR:runs}
+  approval-timeout: PT30M
+  max-active-runs: 2
+  # Reviewers are not defined here, on purpose: access tokens never belong in a file. Set one environment variable per
+  # reviewer, for example ORCHESTRATOR_REVIEWERS_ALICE=<at least 16 random characters>. With none set, the service
+  # refuses to start.
+  # dashboard-directory: dashboard/dist/dashboard/browser

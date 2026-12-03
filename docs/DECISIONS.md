@@ -1,0 +1,170 @@
+# Decisions Log
+
+Decisions agreed at project kickoff. Each later change to a decision gets a dated entry below the table, never an edit in place.
+
+| # | Decision | Choice | Rationale |
+|---|----------|--------|-----------|
+| D1 | What is being built | An **agentic SDLC orchestrator** (graded layer) that builds, validates and governs a **URL shortener** (subject layer) | The assessment grades orchestration, governance and traceability; the shortener is the work item |
+| D2 | Language / framework | Java 21, Spring Boot 4 (3.5 until D54), Maven | Matches the target team's stack |
+| D3 | Agent brain | Hybrid: `ModelProvider` interface with a **deterministic scripted provider** as default and an optional **Claude provider** (key via env var) | Reproducible demos and tests; real-LLM path available without making tests non-deterministic or costly |
+| D4 | Who writes the baseline shortener | Written by hand and reviewed; the greenfield run reproduces and validates it through the orchestrator; brownfield runs modify it | Quality of the subject system must not depend on LLM luck |
+| D5 | Human approval UX | CLI + REST API + **Angular** dashboard | CLI/REST drive tests and scripts; dashboard serves reviewers; Angular matches the role description |
+| D6 | Persistence | PostgreSQL (Docker Compose) as primary; H2 for zero-setup and tests; Flyway migrations; append-only hash-chained JSONL audit log | Same migrations on both; tamper-evident audit trail |
+| D7 | Orchestrator vs shortener data | Separate databases | Separate systems; makes schema-change approval in the brownfield scenario realistic |
+| D8 | Edge | Spring Cloud Gateway in front of the shortener (routing, JWT validation, rate limit, correlation ID) | Gateway pattern is a stated requirement of the target role |
+| D9 | Authentication | Password + short-lived JWT baseline; **risk-based step-up** is added by the brownfield scenario; passkeys/WebAuthn are a stretch goal | Doubles as the brownfield scenario and shows RBA concepts |
+| D10 | Testing | JUnit 5, MockMvc, Cucumber (BDD), Karma + axe (Angular, accessibility), Gatling (performance) | Covers the testing stack named in the role |
+| D11 | CI/CD and security scanning | GitHub Actions: build, test, JaCoCo, CodeQL, dependency scan, container build | Free stand-ins for Sonar / Blackduck-class tooling |
+| D12 | Observability | Micrometer + Prometheus + Grafana, JSON logs with correlation IDs, runbook | Production-support discipline |
+
+## Decisions made while building the scenarios
+
+| # | Decision | Choice | Rationale |
+|---|----------|--------|-----------|
+| D13 | Where the "before" of a brownfield change comes from | A frozen copy of v1 in `scenarios/baseline/`, not a git history lookup | Self-contained and works on a fresh clone. The cost is a deliberate duplicate of ~50 files, guarded by tests: greenfield must reproduce it exactly, brownfield must turn it into the live tree exactly |
+| D14 | How a brownfield change is bounded | The impact analysis ends in machine-readable scope lines, and a gate blocks any proposed file outside them | A prediction that is never enforced is just a document. Scope creep becomes a visible, blockable event |
+| D15 | Order of contract and code | The contract changes and is approved first; code cites the updated contract as an input | Spec-first, and it makes the order checkable in the audit log |
+| D16 | Proof that nothing broke | Build and test the baseline before the change and again after; block release unless the after is clean and ran at least as many tests | "The tests pass" means little if tests were deleted or the baseline was already red |
+| D17 | Conditional steps | A step can carry a skip condition evaluated just before it starts | The ambiguous scenario must not bother a person when the request is already clear |
+| D18 | Questions to a person | A separate checkpoint type from approval: validated, named answers, recorded as decision lineage; no answer safe-stops | Answers shape the work; approvals only accept or reject it. Neither is ever supplied by the engine |
+| D19 | Growing the plan at run time | An accepted step may add new steps; additions are validated, always need human approval, are shown to the approver by name, and are applied before the proposing step completes | The plan depends on the answers, so it cannot be fixed in advance, but it must never grow unobserved |
+| D20 | What happens when the answers have no recorded plan | One step that hands the problem back to a person | Guessing at an unfamiliar plan is exactly the failure the governance is for |
+| D21 | Second sign-in factor | A one-time code through a pluggable sender, with no default sender | No long-lived secret to store; the service refuses to start without a delivery method rather than silently skipping the second step |
+| D22 | Risk policy | Weights and thresholds are configuration, not code | They need tuning against real traffic without a release |
+| D23 | Who an approval is filed under | The reviewer is identified by their own bearer token; the name comes from the token, never the request body. No reviewers configured means the service does not start | An approval API where the caller names themself would make the audit trail's "who" meaningless |
+| D24 | API reuses the CLI's runner | The API runs the same `DemoRunner` through a reviewer that only hands over the live session; it never approves or answers anything itself | One execution path for both front ends, so the API cannot behave differently from the console |
+| D25 | Dashboard transport | Polling once a second, with audit entries fetched incrementally by sequence number | Simple and robust behind any proxy; streaming can replace it without changing the contract |
+| D26 | Where the orchestrator's own API spec lives | `orchestrator-api/specs/`, not `specs/` | `specs/` is the shortener product under change in the scenarios, and the brownfield replay treats it as a closed set of files |
+| D27 | What gates a merge | Java build and tests, and the dashboard build, tests and axe checks, on every push and pull request. The load test is scheduled and on demand only | A flaky timing check that blocks merges teaches people to ignore CI; correctness gates, timing informs |
+| D28 | Load test shape | An open workload (arrivals per second, not a fixed crowd), seeded through the real API, asserting p95 redirect < 100 ms, p95 create < 400 ms and zero failures | The requirement is a latency target under a request rate; a closed loop would slow itself down when the service slows |
+
+## Decisions made while persisting run state
+
+| # | Decision | Choice | Rationale |
+|---|----------|--------|-----------|
+| D29 | What is persisted, and what stays authoritative | A relational journal (runs, last state of each node, every artifact version) written as things happen. The hash-chained audit file stays the authoritative history | Resume needs working state, not evidence. Keeping them apart means a damaged journal can never rewrite what the audit log says happened |
+| D30 | Order of writes | The journal is written after the in-memory change it records, and a failed write safe-stops the run | The journal can only be behind reality, never ahead, so anything not recorded as finished is simply done again. Carrying on with progress that was not recorded is the one unsafe option |
+| D31 | Who resumes | Nothing resumes on its own. Start-up marks runs still RUNNING as INTERRUPTED; a named reviewer asks for the resume, and the request is filed in the audit log under their name | Re-running agents costs money and can touch files. Unattended restarts are the controlled-autonomy line this project draws |
+| D32 | What a resume does | Finished steps are kept; everything else runs again from the start. A pending approval or question is not carried over, so the person is asked again about the freshly produced output | An approval is a judgment about a specific output. Applying one to an output the person has not seen would hollow out the checkpoint |
+| D33 | When a resume is refused | The audit log fails verification; approved plan growth cannot be reproduced from the artifacts and matches the audit record exactly; a step with a rollback that is not marked safe to rerun was interrupted mid-attempt; stored artifact content does not match its hash | Each of these means resuming would be a guess. Refusing leaves the run as it was and says why |
+| D34 | Steps that change the workspace | A step with a rollback is assumed to change the workspace. Only steps marked `safeToRerun` (builds, which write ignored output) resume after an interruption; `assemble` and `apply-changes` do not | The snapshot id a rollback needs lives only in memory. Running `apply-changes` again over a half-applied tree would misreport what it changed. Both steps take well under a second, so the window is small and the safe answer is to start a new run |
+
+Known limits, kept visible rather than hidden:
+
+* **One service per database.** Start-up treats every RUNNING run as belonging to a dead process. Two instances sharing a database would
+  mark each other's live runs interrupted. A heartbeat with a lease would fix it; it was not built.
+* **A rollback does not survive a resume.** After a resume, a build that fails for good restores nothing, because the snapshot it
+  would restore from was held in memory by the process that died. The run still fails visibly; the workspace is left as applied.
+* **FAILED runs cannot be resumed.** A halted run needs its cause fixed first; start a new run.
+* **The dashboard has no resume button.** The endpoint and its contract exist (`POST /api/runs/{id}/resume`).
+* **PostgreSQL was untested when this was written; it is tested now (D58).** The migrations are plain SQL, and the existing tests also
+  run against a real PostgreSQL 17 in Docker, in CI. What is still not tested on PostgreSQL is load, and more than one instance
+  sharing a database.
+
+## Decisions made while building the gateway
+
+| # | Decision | Choice | Rationale |
+|---|----------|--------|-----------|
+| D35 | What the gateway forwards (it also serves its own web page since D65, which never reaches the shortener) | Three things only: `POST /auth/**`, `/urls` and `/urls/**`, and `GET` of a path that looks like a short code. Everything else is a 404 at the edge and never reaches the shortener | A public surface of exactly the routes the contract defines. Scanners probing `/wp-login.php` cost the shortener nothing |
+| D36 | Where the edge logic lives | Plain WebFilters (correlation id, security headers, rate limit, token check), not Spring Cloud Gateway global filters | Global filters only run for requests that match a route, so junk paths would skip rate limiting and tracing entirely. A test sends a stream of non-existent paths and sees them limited |
+| D37 | Token checks at the edge | The gateway verifies signature, issuer and expiry exactly as the shortener does, refuses bad tokens early, and forwards the token unchanged. The shortener checks it again | Defence in depth without a trust relationship: if the gateway is bypassed or wrong, the shortener still decides. No identity header is injected, so there is nothing for a client to spoof |
+| D38 | A bad token on an optional route | `POST /urls` works anonymously, but a token that is present must be valid | A broken token is a signal. Quietly treating it as anonymous would hide a client bug or an attack, and the user would lose ownership of the link without being told |
+| D39 | Gateway without the shortener's secret | Refuses to start | A gateway that cannot check tokens would either wave everything through or reject everything. Neither is something to find out in production. The same `SHORTENER_JWT_SECRET` configures both |
+| D40 | Rate limiting | Per client address, a token bucket in memory with a separate budget for sign-in, link creation and everything else; bounded memory with idle expiry | The three risks differ: password guessing, storage cost, and the hot redirect path. In memory means no shared store to run, at the cost of per-instance limits (below) |
+| D41 | Which address is charged | The connection's own address. `X-Forwarded-For` is trusted only when switched on, and then only its last entry | The leftmost entries are whatever the client claimed. A test shows a forged chain buys no extra budget |
+| D42 | Failures the caller sees | Short RFC 7807 problems with the correlation id; the cause stays in the log. Timeouts are bounded (2 s to connect, 10 s to answer); redirects, which are safe to repeat, are retried twice on 502/503 | A slow or dead shortener must not hold callers or leak its address. Retrying only the idempotent route avoids creating a link twice |
+| D43 | Who may set the visitor's country | The gateway drops any `X-Country-Code` a client sends and sets it only from a header the operator names as trusted (`GATEWAY_COUNTRY_SOURCE_HEADER`, for example `CF-IPCountry`), and only if it is two letters. With none named, the shortener sees an unknown country | The shortener believes that header for analytics and for the new-country sign-in risk signal. Passing a client's value through would let anyone forge it. Found while writing the architecture document, not by a test |
+
+Known limits of the gateway:
+
+* **Rate limits are per gateway instance.** With N instances the real limit is up to N times higher. A Redis-backed limiter is the upgrade; the filter is the only place that would change.
+* **No circuit breaker.** Timeouts and a bounded retry protect callers, but a persistently failing shortener is still tried on every request.
+* **TLS and HSTS are not handled here.** They belong to whatever terminates TLS in front.
+* **The orchestrator API is not behind the gateway.** It has its own reviewer-token authentication and is not a public surface.
+* **Short links are built from `SHORTENER_BASE_URL`.** Behind the gateway it must be set to the gateway's public address, or the links the shortener returns point past it.
+
+## Decisions made while adding coverage and security scanning to CI
+
+| # | Decision | Choice | Rationale |
+|---|----------|--------|-----------|
+| D44 | How the JaCoCo agent reaches the tests | Through the forked test JVM's environment (`JAVA_TOOL_OPTIONS`), set once in the parent pom behind a `coverage` profile, not through surefire's `argLine` | The usual way needs `@{argLine}` in every module's own `argLine`. `shortener-service/pom.xml` sets it literally and is compared byte for byte by the brownfield replay tests, so editing it (and the frozen baseline copy and the sandbox scaffold) to add coverage would disturb the thing being demonstrated. An environment variable is not overridden by a module's own configuration |
+| D45 | What the coverage gate is | A floor of 80% of lines per module, failing the build | Measured 88.7% to 94.3% first. The floor sits below that so it only trips on a real drop. It is explicitly a tripwire; coverage cannot say whether a test checks anything. The floor was shown to fail by demanding 99% |
+| D46 | How dependencies are scanned | Trivy, run on every push and pull request and weekly, failing on HIGH and CRITICAL findings that have a fix, with no secrets and read-only permissions. The Java side is scanned from a CycloneDX bill of materials generated by Maven's own resolution; the npm side from the lock file | New advisories appear without any code change, hence the weekly run. Fixable-only keeps every failure actionable. Chosen over the OWASP Dependency-Check plugin (needs an NVD API key to be usable) and GitHub's dependency review (needs the paid code-security licence on a private repository). **The first version scanned the pom files directly and was wrong:** it cannot work out versions that come from Spring Boot's imported list, logged a warning, and reported 5 advisories where a scan of the resolved tree finds 68 findings on the same code. A scan has to look at what is actually resolved |
+| D47 | Third-party actions are pinned to a commit | The Trivy and CodeQL actions are referenced by commit hash, with the version in a comment | The Trivy action was compromised in March 2026 and its tags were rewritten. A tag can be moved to different code; a hash cannot. Updating is a deliberate step after reading the release notes |
+| D48 | CodeQL | A workflow exists, runs only when the repository is public, and is skipped otherwise | Code scanning is not enabled on this private repository and needs a paid GitHub Code Security licence there, which the CodeQL terms also require for private use. Running it anyway would either fail or breach those terms. **It did not run during development, so its configuration and findings are unreviewed** |
+| D49 | *(Superseded by D54 on the Boot 4 branch.)* Findings that cannot be fixed on this Spring Boot line | Three CRITICAL Spring Framework advisories (CVE-2026-47884, -47890, -47892) are fixed only in Spring Framework 7.0.9, which means Spring Boot 4. They are accepted in `.trivyignore.yaml`, each with the reason it is unreachable here, checked against the code, and an expiry date of 2026-12-31 after which the scan fails again | Boot 3.5 and Spring Framework 6.2 appear to have reached the end of open-source support (their last releases are from June 2026), so waiting for a fix is not a plan. Migrating to Boot 4 is the real remedy; an earlier attempt showed the tests do not compile on it, and it was out of scope here. An exception with a reason and an expiry is visible and temporary; silencing the scanner would be neither |
+| D50 | *(Superseded by D54 on the Boot 4 branch, except Bouncy Castle, which is still pinned.)* Which libraries are pinned ahead of Spring Boot's own list | PostgreSQL driver, Jackson, Netty, Tomcat and Bouncy Castle, in the parent pom's `dependencyManagement`, each at the newest release that was at least two weeks old | Their fixed versions are newer than what Boot 3.5.16 manages, and Boot is imported as a BOM, so properties would be ignored. Each pin is a liability: it must be removed when Boot catches up, and the list is in the pom with that note |
+
+Known limits of the scanning:
+
+* **Three CRITICAL advisories were accepted for a time, and are now fixed** (D49, then D54). They were judged unreachable in this code, but that judgement was mine and was made by searching the sources. The move to Boot 4 removed the need for it, so nothing now depends on that judgement.
+
+* **A scan only knows published advisories.** A clean result means no known, fixable HIGH or CRITICAL vulnerability, not that the code is secure.
+* **CodeQL did not run during development**, because the repository was private. SpotBugs with Find Security Bugs (D51) ran instead.
+* **Dependabot update pull requests are switched off** (`open-pull-requests-limit: 0`) while the repository is a submission under review. The dependency scan still runs.
+* **The scan reads the dependency tree Maven resolves and the npm lock file.** It does not inspect built artifacts, and the container images the Compose stack builds locally (D62) are not scanned.
+* **Dependabot alerts are not enabled** on the repository. That is a repository setting, left for its owner to decide.
+* **Coverage is measured for the Java modules only**, and the dashboard's is not.
+
+## Decisions made while adding static analysis
+
+| # | Decision | Choice | Rationale |
+|---|----------|--------|-----------|
+| D51 | Which static analysis runs while the repository is private | SpotBugs with Find Security Bugs, from Maven Central, in its own CI job behind a `static-analysis` profile in the parent pom | CodeQL cannot run on a private repository without a paid licence (D48). This needs no service, no secret and no third-party action, runs identically on a laptop, and has security detectors for injection, weak cryptography, path traversal and unsafe deserialization. The cost is a different and smaller rule set than CodeQL's |
+| D52 | How the first 188 findings were handled | Each was read against the code. Real ones were fixed with a test (82 findings). The rest are accepted in `spotbugs-exclude.xml`, each entry limited to the classes examined and carrying its reason, so the same pattern in new code is still caught. The gate fails on Medium priority and above; it was shown to fail by planting three defects | A static analysis that is silenced in bulk is worse than none: it reports clean while hiding what it found. Scoping every exception to a class and a reason keeps the exceptions reviewable and keeps the detector working everywhere else |
+| D53 | The shortener's sources | Not changed, even where SpotBugs found something real but harmless (two response maps not copied) | `shortener-service` is compared with the frozen v1 baseline by the brownfield replay tests, so a change must be made in both places. That was judged not worth it for a response object, and is recorded in `spotbugs-exclude.xml` as a deferral |
+
+Spring Boot 4 (assessment and details in `docs/BOOT4_MIGRATION.md`):
+
+| # | Decision | Choice | Why |
+|---|----------|--------|-----|
+| D54 | The framework line | Spring Boot 4.0.9 with Spring Cloud 2025.1.4, which brings Spring Framework 7.0.10. The three accepted advisories (D49) are fixed from 7.0.9, so their entries in `.trivyignore.yaml` are removed, and the pins that only existed for Boot 3.5 (PostgreSQL driver, Jackson, Netty, Tomcat; D50) are dropped | Boot 3.5 and Spring Framework 6.2 appear to have reached the end of open-source support (D49), so the exceptions could only expire. The Boot 4 build passes the whole suite and the three scenarios. CI's dependency scan passed without the exceptions, on the branch (commit 1800944) and on `main` after the merge (pull request 15) |
+| D55 | The shortener baseline moves with the framework | The Boot 4 edits are made in `scenarios/baseline/shortener-service` as well as in the live module (9 files) | The brownfield replay treats any difference between the two as an agent-made change and refuses ones outside the write grants; without this, 29 replay tests failed. The consequence is that "v1" is now a Boot 4 v1, and the scenario's own change (risk-based login) is still the only difference between them |
+| D56 | CHECK constraints in the orchestrator's schema | Migration `V2` recreates the three constraints as `col = ANY (ARRAY[...])`; `V1` is untouched | H2 2.4.240 (what Boot 4 manages) cannot evaluate `col IN ('a', 'b', ...)` on a connection other than the one that created it: every insert fails with "Check constraint invalid". Reproduced in plain H2 with no Spring or Flyway; `IN` with one value and `= ANY (ARRAY[...])` are fine, and 2.3.232 is fine. The form is valid on PostgreSQL. A new migration is used because editing an applied one changes its checksum. A test now checks that the database still refuses unknown values |
+| D57 | Jackson | The code that uses Jackson through Spring (`ObjectMapper` in the filters and problem writers, and the tests) is on Jackson 3 (`tools.jackson`). `orchestrator-core`'s audit log stays on Jackson 2 | The audit log's serialized bytes are what the hash chain covers; moving it to another serializer is a risk with nothing gained. Both versions are therefore on the classpath |
+| D58 | How PostgreSQL is tested | A real PostgreSQL 17 in Docker through Testcontainers. The existing H2 tests are run again, unchanged, as subclasses that only repoint the datasource: the journal tests, the orchestrator's REST and resume tests, and the shortener's URL, auth, login, analytics and application tests (about 108 tests). One container for the whole run, a database of its own per test class, the image pinned by digest. Only `org.testcontainers:testcontainers-postgresql` is added, in test scope, with the version Spring Boot manages (2.0.5). Without Docker the tests are skipped locally and **fail when `CI` is set** | H2 in PostgreSQL mode is an approximation, and a manual run found nothing only because nothing repeats it. Subclassing keeps the two suites identical by construction; a digest cannot be moved the way a tag can; failing in CI means the safeguard cannot be switched off by an outage. The JUnit extension module was not needed (no `@Container`), so it was not added. Limits: it has been seen to fail on PostgreSQL's own errors, but no case that H2 accepts and PostgreSQL rejects was constructed, and the skip-or-fail logic was exercised for the orchestrator's copy only |
+| D59 | **A policy allowlist was widened** | `org.testcontainers` was added to the dependency groups SEC-004 allows (`SdlcWorkflows.ALLOWED_DEPENDENCY_GROUPS`), with a test that it passes and that an unvetted group is still blocked | The shortener's pom now declares the dependency, and the greenfield replay, which reproduces the shortener through the governed workflow, was correctly stopped by SEC-004 until the group was allowed. It was a human-approved dependency, so the allowlist is where it belongs, but it is a change to a governance control and should be reviewed as one. **The rule checks groups, not scopes, so it also allows this group outside test scope in a generated pom** |
+| D60 | What goes into the frozen baseline | The baseline gets the pom dependency, the three support classes and the four PostgreSQL tests whose base tests exist there; the risk-based-login PostgreSQL test exists only in the live module | The replay treats any difference between the live shortener and the baseline as an agent's change, and refuses ones outside the write grants. The login test belongs to the brownfield change (the baseline has no login challenge tables), so it stays on the live side, where it is one more file the scenario treats as the test writer's. Its guard test does not count migrations, so the same file serves both |
+
+Known limits of the static analysis:
+
+* **It matches patterns, not intent.** It cannot see a wrong rule, a missing check or a logic error, and passes code that is wrong in ways no detector describes.
+* **Find Security Bugs' newest release is from April 2025.** Its rule set is the oldest part of this toolchain.
+* **Several accepted findings rest on facts that could change**, which the file states: structured JSON logging (the log-injection exceptions), and the frozen baseline (the shortener deferral).
+
+## The shortener's web page
+
+| # | Decision | Choice | Why |
+|---|----------|--------|-----|
+| D65 | A page a person can use, for the shortener itself | One page at `/app/`, in plain HTML, CSS and JavaScript (about 500 lines in all, no framework, no build step), served by the gateway; the bare address `/` redirects to it. You can paste a long address, optionally add a custom name and an expiry time, and get the short link with a Copy button; after signing in or creating an account you see your links with their click counts (refreshed every 20 seconds while the tab is open). A sign-in from an unfamiliar device shows the one-time-code step. It uses the existing API unchanged, from the same address, so no cross-origin permissions are needed. The gateway serves exactly four routes for it (`/`, `/app/`, `/app/app.js`, `/app/app.css`), not a static folder, with a strict Content-Security-Policy: scripts and styles from this origin only, no inline code, no frames, requests back to this origin only. Everything from a person or the server is written with `textContent`, never as HTML. The sign-in token lives in `sessionStorage` (this tab only); only a random device id is kept permanently | The shortener had no user-facing page at all, only an API, and the existing Angular dashboard is for the orchestrator's approvals, not for the product. Plain files are easy to read and to review, and the gateway already is the public edge. A narrow set of routes keeps the rule that the edge exposes only what is intended; `/app/` has the slash on purpose because `/app` is three letters and would be taken for a short code. **Limits, stated plainly:** it was exercised by hand in a browser (shorten, errors, sign-up, sign-in, a new device with the one-time code, an ended session, counts, light and dark themes, a phone-width window) and by 7 server-side tests, but **there is no automated browser test and no unit tests of its JavaScript**; accessibility was reasoned about (labels, live regions, focus) and spot-checked, not measured with a tool or a screen reader; there is no delete button and no per-link analytics view, though the API has both; links made while signed out belong to nobody and cannot be listed or deleted; on a local setup the one-time code is read from the shortener's log |
+
+## Running it in containers
+
+(Numbered D62 because D61 is the Spring Boot 4.1.2 decision, which is waiting for the owner.)
+
+| # | Decision | Choice | Why |
+|---|----------|--------|-----|
+| D62 | How the whole system runs locally | `docker compose up --build` starts PostgreSQL, the shortener, the gateway in front of it and the orchestrator API with its dashboard. One multi-stage `Dockerfile` builds all three services; base images (temurin JDK and JRE 21, node 24) and PostgreSQL are pinned by digest. Secrets come from a git-ignored `.env` made by `scripts/make-env`; the Compose file refuses to start without them and contains none. Only the gateway and the orchestrator are published, on `127.0.0.1`; health and metrics ports and PostgreSQL stay on the internal network. The three services run non-root, read-only, with all capabilities dropped. The orchestrator image carries a read-only copy of the repository files the scenarios start from, **including the live `shortener-service`**, because the brownfield scenario works out its change by comparing it with the baseline | Docker is installed and the original brief asked for Compose. A stack that runs the real services against the real database is also what shows whether the services work together: testing it found three mistakes of mine in the images (missing `mvnw.cmd`, missing live module, a local database file copied in by an ignore rule that only matched at the top level), none of which any unit test could have. This is for local runs: one database user is shared, sign-in codes are logged, and the images are not scanned or signed. The orchestrator's metrics are only a JSON endpoint, so Prometheus can scrape the shortener and the gateway but not the orchestrator |
+| D63 | Monitoring in the local stack | An optional second file, `compose.monitoring.yaml`, adds Prometheus 3.15.1 and Grafana 13.2.4 (both pinned by digest). Prometheus scrapes the shortener and the gateway; Grafana loads its data source and one dashboard from files in `monitoring/`. Six alert rules live in Prometheus only; no receiver is configured | A separate file keeps the Grafana password out of the base stack and means Grafana can never start with its default `admin/admin`. The dashboard uses only metrics seen in the real output (all 17 queries were run against live traffic). **Grafana is the one service that is not read-only**: with a read-only root file system its Prometheus plugin fails to start although the log says it registered, found by trying the restrictions one at a time. **Limits:** only `TargetDown` was seen firing (and `GatewayServerErrors` going pending); the other four rules are syntax-checked, not triggered; the 1% error alert is a tripwire and not a measure of the 99.99% availability target; the orchestrator is not monitored; nothing was measured under load |
+
+## Safe-stop and the run's report
+
+| # | Decision | Choice | Why |
+|---|----------|--------|-----|
+| D66 | When a stopped run's report is produced | `WorkflowEngine.stop` counts down a latch in a `finally` block once it has released the approvals and clarifications and cancelled the nodes; `finish()` waits for that latch whenever the stopped flag is set. A new test holds the stopping thread inside the `SAFE_STOP` audit write (a wrapper around the audit log) and requires that the report does not appear until it is released, that the node is then `CANCELLED`, and that the audit log shows the stop, the cancellation and the end of the run in that order | A stop used to set its flag, release a waiting approval, and only then cancel the nodes. Releasing the approval (or a running node noticing the flag) could end the run on another thread before the cancelling had happened, so the report listed a node as still waiting or running and the cancellation was audited after the run had finished. It showed up as one failure of `operatorSafeStopReleasesAWaitingApprovalAndCancelsUnfinishedWork` in CI, and was reproduced by adding a 200 ms pause between the two steps. **A signal rather than a lock:** transition listeners run under the run's own lock, and a test calls `stop` from inside one, so a lock held across `stop` could deadlock with `cancelAll`. **Limits:** if the thread that is stopping never finished (the steps only release and cancel in memory, so none is known), the report would wait for it; the wait is not bounded. Several stops are still allowed, and only the first has an effect, as before |
+
+## Priority tiers
+
+* **Must:** orchestrator core (DAG, gates, state machine, retries, rollback, safe-stop, re-planning, audit, metrics), policy engine and approvals, shortener core, the three scenarios.
+* **Should:** Angular dashboard, gateway, risk-based login (brownfield scenario), Cucumber and Gatling tests, GitHub Actions, Grafana, runbook.
+* **Stretch:** passkeys/WebAuthn, Claude provider.
+
+Anything cut is listed under "limitations" in the final engineering summary as designed-but-not-built.
+
+## Scenarios
+
+| Scenario | Input | Demonstrates |
+|----------|-------|--------------|
+| Greenfield | URL shortener requirements | Full DAG, parallel tracks, join, two approval gates |
+| Brownfield | "Add risk-based step-up authentication" to the existing login | Codebase impact analysis, selective re-run, high-impact approval |
+| Ambiguous | "Make login more secure" | Ambiguity detection, clarification pause, re-planning |

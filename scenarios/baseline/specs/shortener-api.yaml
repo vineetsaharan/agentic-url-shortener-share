@@ -1,0 +1,286 @@
+openapi: 3.0.3
+info:
+  title: URL Shortener API
+  version: 0.1.0
+  description: |
+    Contract for the shortener service. This spec is the source of truth; controllers and tests follow it.
+    Errors use RFC 7807 problem details (application/problem+json).
+servers:
+  - url: http://localhost:8080
+paths:
+  /urls:
+    post:
+      operationId: createShortUrl
+      summary: Shorten a URL, optionally with a custom alias and expiry
+      description: Anonymous callers may create links; authenticated callers own the links they create.
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUrlRequest'
+      responses:
+        '201':
+          description: Short URL created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateUrlResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '409':
+          description: Custom alias already taken
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+    get:
+      operationId: listMyUrls
+      summary: List short URLs owned by the caller
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Owned short URLs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UrlSummary'
+        '401':
+          $ref: '#/components/responses/Problem'
+  /urls/{shortCode}:
+    delete:
+      operationId: deleteShortUrl
+      summary: Delete a short URL owned by the caller
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ShortCode'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /urls/{shortCode}/analytics:
+    get:
+      operationId: getAnalytics
+      summary: Click analytics for a short URL owned by the caller
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ShortCode'
+      responses:
+        '200':
+          description: Aggregated analytics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analytics'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /{shortCode}:
+    get:
+      operationId: redirect
+      summary: Redirect to the original URL
+      description: |
+        Returns 302 so browsers do not cache the redirect permanently, which keeps click counting
+        and expiry accurate. Click recording is asynchronous and never blocks the redirect.
+      security:
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/ShortCode'
+      responses:
+        '302':
+          description: Redirect to the original URL
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+        '404':
+          $ref: '#/components/responses/Problem'
+        '410':
+          description: The link has expired
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /auth/register:
+    post:
+      operationId: register
+      summary: Create an account
+      security:
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '201':
+          description: Account created
+        '400':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /auth/login:
+    post:
+      operationId: login
+      summary: Exchange credentials for a short-lived access token
+      security:
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ShortCode:
+      name: shortCode
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{3,30}$'
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    CreateUrlRequest:
+      type: object
+      required: [long_url]
+      properties:
+        long_url:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Must be http or https.
+        custom_alias:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{3,30}$'
+        expiration_date:
+          type: string
+          format: date-time
+          description: Must be in the future.
+    CreateUrlResponse:
+      type: object
+      required: [short_url]
+      properties:
+        short_url:
+          type: string
+          format: uri
+          example: http://short.ly/abc123
+        expiration_date:
+          type: string
+          format: date-time
+    UrlSummary:
+      type: object
+      properties:
+        short_code:
+          type: string
+        long_url:
+          type: string
+          format: uri
+        created_at:
+          type: string
+          format: date-time
+        expiration_date:
+          type: string
+          format: date-time
+        click_count:
+          type: integer
+          format: int64
+    Analytics:
+      type: object
+      properties:
+        short_code:
+          type: string
+        total_clicks:
+          type: integer
+          format: int64
+        clicks_by_country:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        clicks_by_day:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+    Credentials:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 64
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+          writeOnly: true
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
+          type: integer
+          description: Seconds until expiry.
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        correlation_id:
+          type: string

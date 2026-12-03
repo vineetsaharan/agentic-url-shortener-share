@@ -1,0 +1,19 @@
+version: 2
+# Update pull requests are switched off (limit 0) while this repository is being reviewed as a submission: nobody is merging them, and
+# open, failing ones would be noise. Remove the three limits to switch weekly updates back on. The dependency scan still runs.
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: npm
+    directory: /dashboard
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

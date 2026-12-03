@@ -1,0 +1,56 @@
+name: CodeQL
+
+# Static analysis for security bugs in the Java and TypeScript sources.
+#
+# IMPORTANT: this does nothing while the repository is private. Code scanning is only free on public repositories; on a private one it
+# needs a paid GitHub Code Security licence, the results cannot be uploaded, and the CodeQL terms do not cover private use without it.
+# The job is therefore skipped on a private repository and starts by itself the first time one of the triggers fires after the
+# repository is made public. It did not run during development, so treat the configuration and its results as unreviewed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '41 5 * * 2'
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write   # to upload the results to the Security tab
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [java-kotlin, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned to an exact commit (v4.39.1) rather than a tag, as for the other third-party actions here.
+      - name: Set up CodeQL
+        uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370
+        with:
+          languages: ${{ matrix.language }}
+          # No build: CodeQL reads the sources and resolves dependencies itself, which keeps this job independent of the Maven build.
+          build-mode: none
+          queries: security-extended
+          # Test fixtures and the frozen v1 copy are not product code.
+          config: |
+            paths-ignore:
+              - scenarios/baseline
+              - '**/node_modules'
+              - '**/src/test'
+      - name: Analyze
+        uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370
+        with:
+          category: /language:${{ matrix.language }}

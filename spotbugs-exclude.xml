@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Findings from SpotBugs and Find Security Bugs that were examined and judged not to be problems here. Nothing is listed because it is
+  noisy: each entry says what it matches and why that is safe, and is limited to the classes it was examined in, so the same pattern
+  in new code is still reported. A reviewer is expected to disagree with any of these they find unconvincing.
+
+  The first run reported 188 findings. 82 were real or worth fixing and were fixed (collections handed out by records that claim to be
+  immutable, a character comparison that accepted look-alike letters, an unread field, a duplicated switch arm, default-locale case
+  conversion, ignored task results). The rest are below. See docs/TESTING.md.
+
+  Keep comments free of two consecutive hyphens: they are not allowed inside an XML comment.
+-->
+<FindBugsFilter>
+
+  <!-- Collaborators, not data. A class that is handed the object it works with (a store, a log, a template) and gives it back is doing
+       dependency injection. Nothing in these types is a collection that a caller could mutate to change what the holder does. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    <Or>
+      <Field type="io.github.vineetsaharan.orchestrator.artifact.ArtifactStore"/>
+      <Field type="io.github.vineetsaharan.orchestrator.run.WorkflowRun"/>
+      <Field type="io.github.vineetsaharan.orchestrator.audit.AuditLog"/>
+      <Field type="io.github.vineetsaharan.agents.workspace.Workspace"/>
+      <Field type="io.github.vineetsaharan.shortener.analytics.ClickStore"/>
+      <Field type="io.github.vineetsaharan.shortener.analytics.ClickRecorder"/>
+      <Field type="io.github.vineetsaharan.shortener.url.UrlService"/>
+      <Field type="java.io.PrintStream"/>
+      <Field type="org.springframework.transaction.support.TransactionTemplate"/>
+      <Field type="org.springframework.jdbc.core.JdbcTemplate"/>
+      <Field type="io.micrometer.core.instrument.MeterRegistry"/>
+      <Field type="com.fasterxml.jackson.databind.ObjectMapper"/>
+      <Field type="tools.jackson.databind.ObjectMapper"/>
+    </Or>
+  </Match>
+
+  <!-- The shortener's analytics response holds two maps that ClickStore has just built and that are serialised once and dropped. Nothing
+       keeps a reference. Copying them is correct and cheap, but shortener-service sources are compared with the frozen v1 baseline by
+       the brownfield replay tests, so the change would have to be made in both places; it was judged not worth that for a response
+       object. This is a deferral, not a claim that the pattern is fine. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    <Class name="io.github.vineetsaharan.shortener.analytics.AnalyticsController$Analytics"/>
+  </Match>
+
+  <!-- Path.getParent() and getFileName() are null only for a filesystem root or an empty path. In these classes the path is always a
+       child of a folder the program created (a workspace, a run directory, a directory listing), so neither can be null. -->
+  <Match>
+    <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+    <Class name="~io\.github\.vineetsaharan\.(agents\.(analysis\.CodebaseAnalyzer|model\.ScriptedModelProvider|workspace\.Workspace|workspace\.WorkspaceScaffold)|cli\.DemoRunner)"/>
+  </Match>
+  <!-- Database lambdas that return a primitive: the extractor never returns null, and nextval on a sequence is never null. -->
+  <Match>
+    <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+    <Class name="~io\.github\.vineetsaharan\.shortener\.(analytics\.ClickStore|url\.CodeGenerator)"/>
+  </Match>
+
+  <!-- Text lower-cased with Locale.ROOT and then compared with fixed ASCII keywords, scheme names or an ASCII-only pattern. Input that
+       does not fold to exactly those letters simply does not match, so nothing unexpected is accepted. The one case that did accept
+       look-alikes (equalsIgnoreCase in the console reviewer) was fixed and has a test. Hosts in UrlValidator are ASCII only, because
+       java.net.URI rejects anything else as a host. -->
+  <Match>
+    <Bug pattern="IMPROPER_UNICODE"/>
+    <Class name="~io\.github\.vineetsaharan\.(agents\.workflow\.(AmbiguousWorkflows|QuestionFormat)|cli\.ConsoleReviewer|api\.run\.RunService|shortener\.url\.UrlValidator)"/>
+  </Match>
+
+  <!-- Log lines that contain a run id, a scenario name, a username or a short code. Every service writes structured JSON logs, where a
+       newline in a value is escaped and cannot start a new entry. Run ids are generated here or validated against a strict pattern
+       before use; sign-in names go through loggable(); short codes are validated before they are recorded. If logging is ever switched
+       back to plain text, this exception stops being safe and should be removed. LoggingChallengeSender is the development only sender
+       that writes one-time codes to the log on purpose, as its warning says. -->
+  <Match>
+    <Bug pattern="CRLF_INJECTION_LOGS"/>
+    <Class name="~io\.github\.vineetsaharan\.(api\.run\.RunService|shortener\.auth\.AuthService|shortener\.auth\.LoggingChallengeSender|shortener\.analytics\.ClickRecorder)"/>
+  </Match>
+
+  <!-- The correlation id is copied from a request header into the response, but only after it matches ^[A-Za-z0-9._-]{8,64}$, which
+       contains no line break. The detector does not follow that check. The gateway applies the same rule. -->
+  <Match>
+    <Bug pattern="HRS_REQUEST_PARAMETER_TO_HTTP_HEADER"/>
+    <Class name="io.github.vineetsaharan.shortener.common.CorrelationIdFilter"/>
+  </Match>
+
+  <!-- Comparisons of hashes that are not secrets. The audit chain and the artifact store compare plain SHA-256 digests of content that
+       anyone may read; there is no key, so a timing difference reveals nothing. Reviewer tokens, which are secrets, are compared with
+       MessageDigest.isEqual in ReviewerDirectory. -->
+  <Match>
+    <Bug pattern="UNSAFE_HASH_EQUALS"/>
+    <Class name="~io\.github\.vineetsaharan\.orchestrator\.(audit\.FileAuditLog|artifact\.InMemoryArtifactStore)"/>
+  </Match>
+
+  <!-- Possible regular expression denial of service in the secrets rule. The patterns have no nested repetition, and
+       NoSecretsRuleSpeedTest scans megabyte-sized hostile inputs against them and requires each to finish in seconds (it takes well
+       under one second in total). -->
+  <Match>
+    <Bug pattern="REDOS"/>
+    <Class name="io.github.vineetsaharan.orchestrator.policy.rules.NoSecretsRule"/>
+  </Match>
+
+  <!-- The command is the Maven wrapper with fixed arguments, inside a workspace folder the program created. No text from an agent, a
+       request or a person is placed in it. What the build then does is a different question: it runs agent-written code, which is why a
+       change to the build file is escalated to a person by rule CHG-001 and why the build runs in a sandbox folder. -->
+  <Match>
+    <Bug pattern="COMMAND_INJECTION"/>
+    <Class name="io.github.vineetsaharan.agents.tools.CommandBuildRunner"/>
+  </Match>
+
+  <!-- A fresh SecureRandom used once, at start-up, to make a throwaway signing key when none is configured. There is nothing to reuse. -->
+  <Match>
+    <Bug pattern="DMI_RANDOM_USED_ONLY_ONCE"/>
+    <Class name="io.github.vineetsaharan.shortener.auth.SecurityConfig"/>
+  </Match>
+
+  <!-- A constructor that throws on a bad argument in a class nothing extends. The risk this pattern describes, a subclass finalizer
+       resurrecting a half-built object, does not exist when finalization is not used. -->
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="io.github.vineetsaharan.shortener.url.IdBlockAllocator"/>
+  </Match>
+
+  <!-- Deliberate "throws Exception" on the plug-in interfaces and on main: an agent step, a build, a model call or a rollback can fail in
+       ways the interface cannot enumerate, and the engine treats any exception as a failed attempt. -->
+  <Match>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+    <Class name="~io\.github\.vineetsaharan\.(orchestrator\.engine\.(NodeAction|RollbackAction|HumanInput)|agents\.(tools\.BuildRunner|model\.ModelProvider|model\.ScriptedModelProvider\$Script)|cli\.Main)"/>
+  </Match>
+
+  <!-- Informational: these only mark where untrusted input enters (request headers) or which methods are web endpoints, so a reviewer
+       can check them. They are not defects. The header readers each validate or bound what they read, and every endpoint was checked
+       against the authentication rules: all ten orchestrator endpoints are under /api/, which the reviewer filter covers in full, and
+       the eight shortener endpoints match SecurityConfig and the API contract (public only for register, sign in, create and redirect).
+       The injection detectors still follow this input; only the marker is silenced. -->
+  <Match>
+    <Bug pattern="SERVLET_HEADER,SERVLET_HEADER_REFERER,SPRING_ENDPOINT"/>
+  </Match>
+
+</FindBugsFilter>

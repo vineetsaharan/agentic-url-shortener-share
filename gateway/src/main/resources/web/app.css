@@ -1,0 +1,111 @@
+/* One small stylesheet, no framework. Colours are variables so that the dark theme only redefines them. */
+:root {
+  --bg: #ffffff;
+  --text: #1b1f24;
+  --muted: #4b5563;
+  --border: #c5ccd6;
+  --panel: #f4f6f9;
+  --accent: #0b5cd5;
+  --accent-text: #ffffff;
+  --error: #b42318;
+  --ok: #176639;
+  --focus: #0b5cd5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c;
+    --text: #e8ecf1;
+    --muted: #aab3bf;
+    --border: #3a424d;
+    --panel: #1d2229;
+    --accent: #6ea8fe;
+    --accent-text: #0b1220;
+    --error: #ff8a80;
+    --ok: #7ad69b;
+    --focus: #9cc2ff;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  max-width: 62rem;
+  padding: 1rem 1rem 3rem;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+h1 { font-size: 1.5rem; margin: 0; }
+h2 { font-size: 1.2rem; margin: 2rem 0 0.75rem; }
+
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; }
+.who { margin: 0; color: var(--muted); }
+
+section { background: var(--panel); border: 1px solid var(--border); border-radius: 0.5rem; padding: 1rem 1.25rem 1.25rem; margin-top: 1.5rem; }
+section h2 { margin-top: 0; }
+
+label { display: block; font-weight: 600; margin: 0.9rem 0 0.25rem; }
+.optional { font-weight: 400; color: var(--muted); }
+
+input {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+}
+
+input:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 1.5rem; }
+.help { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.875rem; }
+.note { margin: 0.9rem 0 0; color: var(--muted); font-size: 0.875rem; }
+
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.55rem 1.1rem;
+  margin-top: 1rem;
+  color: var(--accent-text);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+button.secondary { color: var(--text); background: transparent; border-color: var(--border); }
+button:disabled { opacity: 0.6; cursor: progress; }
+.link-button { margin: 0 0 0 0.5rem; padding: 0; color: var(--accent); background: none; border: 0; text-decoration: underline; font-weight: 400; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; }
+
+.error { color: var(--error); font-weight: 600; margin: 1rem 0 0; }
+.info { color: var(--ok); font-weight: 600; margin: 1rem 0 0; }
+
+.result { margin-top: 1.25rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--bg); }
+.result p { margin: 0.25rem 0; }
+.short-link { font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
+.short-link a { color: var(--accent); }
+
+.table-wrap { overflow-x: auto; margin-top: 0.75rem; }
+table { width: 100%; border-collapse: collapse; background: var(--bg); }
+th, td { text-align: left; padding: 0.5rem 0.65rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: var(--panel); white-space: nowrap; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+td a { color: var(--accent); font-weight: 600; }
+.original { max-width: 22rem; overflow-wrap: anywhere; color: var(--muted); }
+
+code { background: var(--bg); border: 1px solid var(--border); border-radius: 0.25rem; padding: 0 0.3rem; font-size: 0.9em; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+[hidden] { display: none !important; }

@@ -1,0 +1,7 @@
+# Findings the dependency scan reports that are knowingly accepted, each with its reason and a date after which the exception stops applying
+# (and the scan fails again), so that it has to be looked at again rather than forgotten. Nothing here is accepted because it is
+# inconvenient: an entry needs a stated reason that can be checked against the code.
+#
+# Empty since the move to Spring Boot 4: CVE-2026-47884, CVE-2026-47890 and CVE-2026-47892 were fixed in Spring Framework 7.0.9, and Boot 4.0.9
+# brings 7.0.10 (docs/BOOT4_MIGRATION.md). They were accepted on Spring Boot 3.5 until 2026-12-31 because 6.2.19 was its last release.
+vulnerabilities: []

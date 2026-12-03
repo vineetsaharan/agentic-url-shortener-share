@@ -1,0 +1,22 @@
+# Keep the build context small and keep local state, caches and secrets out of the images.
+.git
+.github
+.idea
+.vscode
+.env
+.env.*
+!.env.example
+
+# Build output and downloaded dependencies are produced inside the image.
+**/target
+**/node_modules
+dashboard/dist
+dashboard/.angular
+
+# Runtime state of local runs, at any depth (a local H2 file lands in shortener-service/data, for example).
+**/runs
+**/data
+
+# Not needed to build or run the services.
+load-tests
+scripts

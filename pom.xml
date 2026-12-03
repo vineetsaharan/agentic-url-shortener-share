@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>io.github.vineetsaharan</groupId>
+    <artifactId>agentic-url-shortener</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>Agentic URL Shortener</name>
+    <description>Agentic SDLC orchestrator that builds and governs a URL shortener</description>
+
+    <modules>
+        <module>orchestrator-core</module>
+        <module>agents</module>
+        <module>cli</module>
+        <module>orchestrator-api</module>
+        <module>shortener-service</module>
+        <module>gateway</module>
+    </modules>
+
+    <profiles>
+        <profile>
+            <!-- Load tests need a running shortener, so they are opt-in: ./mvnw -Pload-tests -pl load-tests gatling:test -->
+            <id>load-tests</id>
+            <modules>
+                <module>load-tests</module>
+            </modules>
+        </profile>
+        <profile>
+            <!--
+              Static analysis for bugs and security weaknesses: ./mvnw -Pstatic-analysis verify. CI turns it on.
+
+              SpotBugs reads the compiled classes of every module's production code, and the Find Security Bugs plugin adds security
+              detectors (injection, weak crypto, unsafe deserialization, path traversal, and so on). It works on a private repository
+              and needs no service. Findings that were examined and judged not to be problems are listed with their reasons in
+              spotbugs-exclude.xml at the repository root; see docs/TESTING.md.
+            -->
+            <id>static-analysis</id>
+            <properties>
+                <spotbugs-maven-plugin.version>4.10.4.1</spotbugs-maven-plugin.version>
+                <findsecbugs.version>1.14.0</findsecbugs.version>
+                <!-- Low shows everything; Medium is the level that fails the build. -->
+                <spotbugs.threshold>Medium</spotbugs.threshold>
+                <spotbugs.failOnError>true</spotbugs.failOnError>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs-maven-plugin</artifactId>
+                        <version>${spotbugs-maven-plugin.version}</version>
+                        <configuration>
+                            <effort>Max</effort>
+                            <threshold>${spotbugs.threshold}</threshold>
+                            <failOnError>${spotbugs.failOnError}</failOnError>
+                            <includeTests>false</includeTests>
+                            <xmlOutput>true</xmlOutput>
+                            <excludeFilterFile>${maven.multiModuleProjectDirectory}/spotbugs-exclude.xml</excludeFilterFile>
+                            <plugins>
+                                <plugin>
+                                    <groupId>com.h3xstream.findsecbugs</groupId>
+                                    <artifactId>findsecbugs-plugin</artifactId>
+                                    <version>${findsecbugs.version}</version>
+                                </plugin>
+                            </plugins>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>analyze</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <!--
+              Test coverage with JaCoCo: ./mvnw -Pcoverage verify. CI turns it on. Reports are written to target/site/jacoco in each module.
+
+              The agent is handed to the forked test JVM through its environment rather than through surefire's argLine. Some modules set argLine
+              literally in their own pom, and shortener-service's pom is also compared byte for byte by the brownfield replay tests, so it
+              cannot be edited to read ${argLine}. An environment variable is not overridden by a module's own configuration.
+            -->
+            <id>coverage</id>
+            <properties>
+                <jacoco.version>0.8.15</jacoco.version>
+                <!-- A floor, not a target: set below what was measured so that a real drop is noticed. See docs/TESTING.md. -->
+                <coverage.line.minimum>0.80</coverage.line.minimum>
+            </properties>
+            <build>
+                <pluginManagement>
+                    <plugins>
+                        <plugin>
+                            <groupId>org.apache.maven.plugins</groupId>
+                            <artifactId>maven-surefire-plugin</artifactId>
+                            <configuration>
+                                <environmentVariables>
+                                    <JAVA_TOOL_OPTIONS>${jacocoAgentArg}</JAVA_TOOL_OPTIONS>
+                                </environmentVariables>
+                            </configuration>
+                        </plugin>
+                    </plugins>
+                </pluginManagement>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <version>${jacoco.version}</version>
+                        <executions>
+                            <execution>
+                                <id>agent</id>
+                                <goals>
+                                    <goal>prepare-agent</goal>
+                                </goals>
+                                <configuration>
+                                    <propertyName>jacocoAgentArg</propertyName>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>report</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>report</goal>
+                                </goals>
+                            </execution>
+                            <execution>
+                                <id>floor</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                                <configuration>
+                                    <rules>
+                                        <rule>
+                                            <element>BUNDLE</element>
+                                            <limits>
+                                                <limit>
+                                                    <counter>LINE</counter>
+                                                    <value>COVEREDRATIO</value>
+                                                    <minimum>${coverage.line.minimum}</minimum>
+                                                </limit>
+                                            </limits>
+                                        </rule>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
+    <properties>
+        <java.version>21</java.version>
+        <maven.compiler.release>21</maven.compiler.release>
+        <!-- Spring resolves @PathVariable and constructor-binding names from compiled parameter names. -->
+        <maven.compiler.parameters>true</maven.compiler.parameters>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!--
+          Spring Boot 4 brings Spring Framework 7.0.x, which carries the fix for CVE-2026-47884, CVE-2026-47890 and CVE-2026-47892 (fixed in
+          7.0.9). It also manages newer PostgreSQL driver, Jackson, Netty and Tomcat versions than the pins that 3.5 needed; those pins are gone.
+        -->
+        <spring-boot.version>4.0.9</spring-boot.version>
+        <!--
+          Boot's own list manages an older Bouncy Castle than the one the scan accepts. This project imports Boot's list as a BOM instead of
+          inheriting from its parent, so a property would be ignored: the version is pinned in dependencyManagement below. Drop it once Boot
+          manages a version that is at least this new.
+        -->
+        <bouncycastle.version>1.86</bouncycastle.version>
+        <!-- The release train that supports Spring Boot 4; only the gateway module uses it. -->
+        <spring-cloud.version>2025.1.4</spring-cloud.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Declared here, ahead of the imported lists, so that these win over the versions Boot manages. -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>

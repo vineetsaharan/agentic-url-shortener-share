@@ -1,0 +1,6 @@
+# Line endings that must not depend on each contributor's Git settings. Without these, a clone on Windows with autocrlf turns the
+# shell scripts (and the Maven wrapper script) into CRLF files, and bash then fails on them.
+*.sh   text eol=lf
+mvnw   text eol=lf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf

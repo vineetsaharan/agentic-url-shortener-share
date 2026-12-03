@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            # A slow or dead shortener must not hold connections open: fail fast and say so.
+            connect-timeout: 2000
+            response-timeout: 10s
+
+server:
+  port: ${GATEWAY_PORT:8000}
+  # Never reveal stack traces or internals in error bodies; problem responses are produced by the gateway.
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  # Health and metrics live on their own port so they are never reachable through the public listener.
+  server:
+    port: ${GATEWAY_MANAGEMENT_PORT:8100}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 25ms,50ms,100ms,250ms
+
+logging:
+  structured:
+    format:
+      console: logstash
+
+gateway:
+  shortener-url: ${SHORTENER_URL:http://localhost:8080}
+  jwt:
+    # The same secret the shortener signs with. Required: the gateway refuses to start without it (at least 32 bytes).
+    secret: ${SHORTENER_JWT_SECRET:}
+    issuer: shortener-service
+  # Set to true only behind exactly one trusted proxy that appends to X-Forwarded-For (see GatewaySettings).
+  trust-forwarded-for: ${GATEWAY_TRUST_FORWARDED_FOR:false}
+  # The header a trusted CDN or load balancer in front sets with the visitor's country, for example CF-IPCountry. Empty means
+  # there is no trusted source: the shortener then sees an unknown country. Clients can never set the country themselves.
+  country-source-header: ${GATEWAY_COUNTRY_SOURCE_HEADER:}
+  # Token buckets per client address. burst = requests allowed at once, per-second = steady refill.
+  rate-limit:
+    general: { burst: 200, per-second: 100 }
+    create: { burst: 10, per-second: 1 }
+    login: { burst: 5, per-second: 0.1 }

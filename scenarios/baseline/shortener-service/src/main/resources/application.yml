@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: shortener-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${SHORTENER_DB_URL:jdbc:h2:file:./data/shortener;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH}
+    username: ${SHORTENER_DB_USER:sa}
+    password: ${SHORTENER_DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    deserialization:
+      fail-on-unknown-properties: false
+
+server:
+  # Never reveal stack traces or internals in error bodies; problem details are produced by the app.
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  # Actuator lives on its own port so it is never exposed through the public listener or the gateway.
+  server:
+    port: ${SHORTENER_MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 25ms,50ms,100ms,250ms
+
+logging:
+  structured:
+    format:
+      console: logstash
+
+shortener:
+  base-url: ${SHORTENER_BASE_URL:http://localhost:8080}
+  code:
+    # Must equal INCREMENT BY of short_code_seq in the Flyway migration; checked at first use.
+    block-size: 100
+  auth:
+    # Set SHORTENER_JWT_SECRET (at least 32 characters) in any shared environment. When empty, a random
+    # per-process key is generated, so tokens stop working after a restart; fine for local development.
+    jwt-secret: ${SHORTENER_JWT_SECRET:}
+    token-ttl: PT15M
+    max-failed-attempts: 5
+    lock-duration: PT15M
+    bcrypt-strength: 12
+  analytics:
+    queue-capacity: 10000
+  cache:
+    maximum-size: 100000
+    ttl: PT10M
+    negative-ttl: PT30S

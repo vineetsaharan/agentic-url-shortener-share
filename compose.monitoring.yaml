@@ -1,0 +1,87 @@
+# Optional monitoring on top of compose.yaml: Prometheus scrapes the shortener and the gateway, Grafana shows a first dashboard.
+#
+#   docker compose -f compose.yaml -f compose.monitoring.yaml up -d --build
+#
+#   http://localhost:3000   Grafana. User "admin", password GRAFANA_ADMIN_PASSWORD from .env
+#   http://localhost:9090   Prometheus (targets, the alert rules and which of them are firing)
+#
+# It is a separate file on purpose: the base stack then never needs a Grafana password, and Grafana is never started with its default
+# one. Both ports are published on 127.0.0.1 only. The orchestrator API is not scraped: it has no Prometheus endpoint, only a JSON one.
+
+services:
+  prometheus:
+    # Prometheus 3.15.1, pinned by digest like the other images.
+    image: prom/prometheus@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - backend
+    depends_on:
+      shortener:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  grafana:
+    # Grafana 13.2.4, pinned by digest.
+    image: grafana/grafana@sha256:dbbc38ea21103cefb50396340cd88afec779c7e070b0a7bf5a75b4ce46651d3f
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?missing - run scripts/make-env.sh (or .ps1), or add GRAFANA_ADMIN_PASSWORD to .env}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      # A local tool should not phone home.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana-dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    # Unlike the other services, Grafana is NOT read-only: with a read-only root file system its Prometheus data source plugin fails to
+    # start ("Plugin not registered"), although the start-up log says it registered. Seen by trying the restrictions one at a time; it is
+    # still non-root with every capability dropped.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - backend
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  prometheus-data:
+  grafana-data:

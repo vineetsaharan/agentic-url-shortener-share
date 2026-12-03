@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:shortener-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+
+management:
+  server:
+    port: -1
+
+shortener:
+  base-url: http://short.test
+  auth:
+    # Test-only key; any real environment sets SHORTENER_JWT_SECRET instead.
+    jwt-secret: test-only-signing-key-that-is-at-least-32-bytes
+    bcrypt-strength: 4
+    otp:
+      # Tests play the part of the user's inbox; see CapturingChallengeSender.
+      delivery: capture

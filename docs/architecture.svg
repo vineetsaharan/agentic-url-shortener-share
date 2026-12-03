@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 720" width="1000" height="720" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Agentic URL shortener: architecture</title>
+  <desc id="d">An orchestrator that runs agents under a workflow engine with gates, policy rules and human approval, and the URL shortener product it builds and changes, with its gateway, database and optional monitoring.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#33414f"/></marker>
+  </defs>
+  <rect width="1000" height="720" fill="#ffffff"/>
+
+  <text x="20" y="30" font-size="20" font-weight="700" fill="#1b2733">Agentic URL shortener: architecture</text>
+  <text x="20" y="50" font-size="12.5" fill="#55636f">Agents propose, the engine stores, people approve. Blue is the orchestrator (the layer being assessed); green is the product it builds.</text>
+
+  <!-- people -->
+  <rect x="36" y="70" width="200" height="44" rx="8" fill="#fff4d6" stroke="#c58a00" stroke-width="1.5"/>
+  <text x="136" y="89" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2733">Reviewer (a person)</text>
+  <text x="136" y="105" text-anchor="middle" font-size="11.5" fill="#55636f">approves, answers, stops</text>
+  <rect x="714" y="70" width="252" height="44" rx="8" fill="#fff4d6" stroke="#c58a00" stroke-width="1.5"/>
+  <text x="840" y="89" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2733">End user (browser)</text>
+  <text x="840" y="105" text-anchor="middle" font-size="11.5" fill="#55636f">shortens and follows links</text>
+
+  <!-- orchestrator panel -->
+  <rect x="20" y="130" width="630" height="450" rx="10" fill="#eaf1fb" stroke="#2f6fb5" stroke-width="1.5"/>
+  <text x="640" y="152" text-anchor="end" font-size="12" font-weight="700" fill="#2f6fb5">ORCHESTRATOR: governed workflow layer</text>
+
+  <rect x="36" y="165" width="140" height="48" rx="6" fill="#fff" stroke="#2f6fb5"/>
+  <text x="106" y="186" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2733">Angular dashboard</text>
+  <text x="106" y="202" text-anchor="middle" font-size="11" fill="#55636f">plan, approvals, audit</text>
+  <rect x="36" y="225" width="140" height="48" rx="6" fill="#fff" stroke="#2f6fb5"/>
+  <text x="106" y="246" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2733">Command-line runner</text>
+  <text x="106" y="262" text-anchor="middle" font-size="11" fill="#55636f">console approvals</text>
+  <rect x="216" y="165" width="180" height="48" rx="6" fill="#fff" stroke="#2f6fb5"/>
+  <text x="306" y="186" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2733">orchestrator-api :8090</text>
+  <text x="306" y="202" text-anchor="middle" font-size="11" fill="#55636f">REST, per-reviewer tokens</text>
+  <rect x="436" y="195" width="200" height="48" rx="6" fill="#fff" stroke="#2f6fb5"/>
+  <text x="536" y="216" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2733">DemoRunner</text>
+  <text x="536" y="232" text-anchor="middle" font-size="11" fill="#55636f">one execution path for all</text>
+
+  <!-- engine -->
+  <rect x="36" y="295" width="410" height="175" rx="8" fill="#fff" stroke="#2f6fb5" stroke-width="2"/>
+  <text x="48" y="316" font-size="13.5" font-weight="700" fill="#1b2733">WorkflowEngine</text>
+  <g font-size="11.5" fill="#1b2733">
+    <rect x="46" y="326" width="192" height="30" rx="5" fill="#dbe8f7"/><text x="142" y="345" text-anchor="middle">Dependency graph, entry/exit gates</text>
+    <rect x="246" y="326" width="192" height="30" rx="5" fill="#dbe8f7"/><text x="342" y="345" text-anchor="middle">Parallel paths and joins</text>
+    <rect x="46" y="364" width="192" height="30" rx="5" fill="#dbe8f7"/><text x="142" y="383" text-anchor="middle">Retries, fallback, rollback</text>
+    <rect x="246" y="364" width="192" height="30" rx="5" fill="#dbe8f7"/><text x="342" y="383" text-anchor="middle">Safe-stop and resume</text>
+    <rect x="46" y="402" width="192" height="30" rx="5" fill="#fff4d6"/><text x="142" y="421" text-anchor="middle">Approvals and questions</text>
+    <rect x="246" y="402" width="192" height="30" rx="5" fill="#dbe8f7"/><text x="342" y="421" text-anchor="middle">Re-plan: grow, invalidate*</text>
+  </g>
+  <text x="48" y="456" font-size="10.5" fill="#55636f">* invalidating finished work is built and tested; no scenario triggers it</text>
+
+  <!-- right column inside orchestrator -->
+  <rect x="466" y="295" width="170" height="100" rx="8" fill="#fff" stroke="#2f6fb5"/>
+  <text x="551" y="314" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2733">Policy engine</text>
+  <g font-size="11" fill="#55636f" text-anchor="middle">
+    <text x="551" y="331">8 rules on every output:</text>
+    <text x="551" y="345">secrets, paths, unsafe code,</text>
+    <text x="551" y="359">dependencies, sensitive areas,</text>
+    <text x="551" y="373">size, sensitive data, evidence</text>
+    <text x="551" y="388">stop / retry / ask a person</text>
+  </g>
+  <rect x="466" y="410" width="170" height="70" rx="8" fill="#fff" stroke="#2f6fb5"/>
+  <text x="551" y="429" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2733">Agents</text>
+  <g font-size="11" fill="#55636f" text-anchor="middle">
+    <text x="551" y="445">ModelProvider seam</text>
+    <text x="551" y="459">replays recorded answers</text>
+    <text x="551" y="473">(no live model); each has a grant</text>
+  </g>
+  <rect x="466" y="495" width="170" height="70" rx="8" fill="#fff" stroke="#2f6fb5"/>
+  <text x="551" y="514" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2733">Sandbox workspace</text>
+  <g font-size="11" fill="#55636f" text-anchor="middle">
+    <text x="551" y="530">snapshots and rollback</text>
+    <text x="551" y="544">Maven build and tests</text>
+    <text x="551" y="558">of what agents produce</text>
+  </g>
+
+  <!-- stores -->
+  <g font-size="11" text-anchor="middle">
+    <rect x="36" y="490" width="200" height="34" rx="6" fill="#fff" stroke="#2f6fb5"/><text x="136" y="505" font-weight="700" fill="#1b2733" font-size="12">Artifact store</text><text x="136" y="518" fill="#55636f">versioned, with lineage</text>
+    <rect x="246" y="490" width="200" height="34" rx="6" fill="#fff" stroke="#2f6fb5"/><text x="346" y="505" font-weight="700" fill="#1b2733" font-size="12">Audit log</text><text x="346" y="518" fill="#55636f">hash-chained, tamper-evident</text>
+    <rect x="36" y="531" width="200" height="34" rx="6" fill="#fff" stroke="#2f6fb5"/><text x="136" y="546" font-weight="700" fill="#1b2733" font-size="12">Run journal</text><text x="136" y="559" fill="#55636f">H2 or PostgreSQL; resume</text>
+    <rect x="246" y="531" width="200" height="34" rx="6" fill="#fff" stroke="#2f6fb5"/><text x="346" y="546" font-weight="700" fill="#1b2733" font-size="12">Metrics</text><text x="346" y="559" fill="#55636f">success, retries, MTTR, latency</text>
+  </g>
+
+  <!-- product panel -->
+  <rect x="700" y="130" width="280" height="450" rx="10" fill="#e9f6ee" stroke="#2e8b57" stroke-width="1.5"/>
+  <text x="970" y="152" text-anchor="end" font-size="12" font-weight="700" fill="#2e8b57">PRODUCT: what the agents build</text>
+  <rect x="714" y="165" width="252" height="104" rx="6" fill="#fff" stroke="#2e8b57"/>
+  <text x="840" y="185" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2733">Gateway :8000</text>
+  <g font-size="11" fill="#55636f" text-anchor="middle">
+    <text x="840" y="203">serves the web page at /app/</text>
+    <text x="840" y="218">checks tokens, limits abuse</text>
+    <text x="840" y="233">drops spoofable headers</text>
+    <text x="840" y="248">the only public entry point</text>
+  </g>
+  <rect x="714" y="295" width="252" height="130" rx="6" fill="#fff" stroke="#2e8b57"/>
+  <text x="840" y="315" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2733">Shortener :8080 (management :8081)</text>
+  <g font-size="11" fill="#55636f" text-anchor="middle">
+    <text x="840" y="334">links, custom aliases, expiry</text>
+    <text x="840" y="349">302 redirect; 404, 409, 410</text>
+    <text x="840" y="364">accounts, risk-based sign-in</text>
+    <text x="840" y="379">click counts by day and country</text>
+    <text x="840" y="394">cache; clicks queued off the hot path</text>
+    <text x="840" y="409">JSON logs with correlation id</text>
+  </g>
+  <rect x="714" y="450" width="252" height="52" rx="6" fill="#fff" stroke="#2e8b57"/>
+  <text x="840" y="471" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b2733">Database</text>
+  <text x="840" y="488" text-anchor="middle" font-size="11" fill="#55636f">PostgreSQL 17 in Compose; H2 by default</text>
+  <rect x="714" y="516" width="252" height="48" rx="6" fill="#fff" stroke="#2e8b57" stroke-dasharray="5 4"/>
+  <text x="840" y="536" text-anchor="middle" font-size="12" font-weight="700" fill="#1b2733">Optional: Prometheus + Grafana</text>
+  <text x="840" y="552" text-anchor="middle" font-size="11" fill="#55636f">scrape the gateway and the shortener</text>
+
+  <!-- arrows -->
+  <g stroke="#33414f" stroke-width="1.5" fill="none" marker-end="url(#a)">
+    <path d="M106 114V165"/>
+    <path d="M36 92H26V249H36"/>
+    <path d="M176 189H216"/>
+    <path d="M396 189H416V219H436"/>
+    <path d="M176 249H416V219"/>
+    <path d="M500 243V270H241V295"/>
+    <path d="M446 345H466"/>
+    <path d="M446 440H466"/>
+    <path d="M551 480V495"/>
+    <path d="M246 470V490"/>
+    <path d="M745 114V165"/>
+    <path d="M840 269V295"/>
+    <path d="M840 425V450"/>
+    <path d="M636 530H682V360H714" stroke-dasharray="6 4"/>
+  </g>
+  <text transform="translate(664 445) rotate(-90)" text-anchor="middle" font-size="10.5" fill="#55636f">builds and tests agent output</text>
+  <text x="254" y="482" font-size="10" fill="#55636f">records</text>
+
+  <!-- control flow strip -->
+  <text x="20" y="612" font-size="13" font-weight="700" fill="#1b2733">One step, in order</text>
+  <g font-size="11.5" fill="#1b2733">
+    <rect x="20" y="622" width="180" height="76" rx="8" fill="#dbe8f7" stroke="#2f6fb5"/>
+    <text x="32" y="642" font-weight="700">1  Start</text>
+    <text x="32" y="660">Dependencies done, entry</text><text x="32" y="675">gates pass; step may start</text>
+    <rect x="212" y="622" width="180" height="76" rx="8" fill="#dbe8f7" stroke="#2f6fb5"/>
+    <text x="224" y="642" font-weight="700">2  Agent proposes</text>
+    <text x="224" y="660">Works inside its grant;</text><text x="224" y="675">nothing is stored yet</text>
+    <rect x="404" y="622" width="180" height="76" rx="8" fill="#dbe8f7" stroke="#2f6fb5"/>
+    <text x="416" y="642" font-weight="700">3  Checked</text>
+    <text x="416" y="660">Exit gates and policy rules;</text><text x="416" y="675">failure: retry, fallback, rollback</text>
+    <rect x="596" y="622" width="180" height="76" rx="8" fill="#fff4d6" stroke="#c58a00"/>
+    <text x="608" y="642" font-weight="700">4  Person decides</text>
+    <text x="608" y="660">High impact, escalated or</text><text x="608" y="675">plan growth: approve or reject</text>
+    <rect x="788" y="622" width="192" height="76" rx="8" fill="#dbe8f7" stroke="#2f6fb5"/>
+    <text x="800" y="642" font-weight="700">5  Stored</text>
+    <text x="800" y="660">Engine stores it with lineage</text><text x="800" y="675">and writes the audit entry</text>
+  </g>
+  <g stroke="#33414f" stroke-width="1.5" fill="none" marker-end="url(#a)">
+    <path d="M200 660H212"/><path d="M392 660H404"/><path d="M584 660H596"/><path d="M776 660H788"/>
+  </g>
+</svg>
