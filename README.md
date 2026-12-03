@@ -133,7 +133,7 @@ and only one of the alert rules has been seen to fire; see SETUP section 5a.
 ## Test
 
 ```bash
-./mvnw verify                               # about 732 Java tests across all modules
+./mvnw verify                               # about 735 Java tests across all modules
 ./mvnw -Pcoverage verify                    # the same, with JaCoCo coverage; fails if a module is under 80% of lines
 ./mvnw -DskipTests -Pstatic-analysis verify # SpotBugs with Find Security Bugs; fails on any unexplained finding
 cd dashboard && npx ng test --watch=false   # 35 dashboard tests, including axe accessibility checks (needs Chrome)

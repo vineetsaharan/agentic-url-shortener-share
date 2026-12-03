@@ -46,7 +46,7 @@ class DemoRunnerTest {
     }
 
     private static ConsoleReviewer typing(String keystrokes) {
-        return new ConsoleReviewer(new ByteArrayInputStream(keystrokes.getBytes(StandardCharsets.UTF_8)), "tester");
+        return ConsoleReviewer.scripted(new ByteArrayInputStream(keystrokes.getBytes(StandardCharsets.UTF_8)), "tester");
     }
 
     // ------------------------------------------------------------ unattended demo mode

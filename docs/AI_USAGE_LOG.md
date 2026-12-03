@@ -402,3 +402,12 @@ Format: **what was wrong**, **how it was caught**, **fix**.
     had only one approval, and the sample runs approve automatically. *Caught by:* the owner running the greenfield scenario by hand
     and reading the report. *Fix:* only the time when something waits for a person and no step is working is subtracted, with three
     tests (overlapping approvals, work continuing beside an approval, questions) that failed before the change.
+64. **An approval given before it was asked.** The console reviewer read whatever line was waiting in the keyboard buffer, so an `a`
+    typed while a build was running approved the next request unseen, under the person's name. Every test supplied all keystrokes in
+    advance, so the tests relied on exactly the behaviour that was wrong. *Caught by:* the owner running the brownfield scenario by
+    hand; the audit log showed release readiness approved 0.04 s after it was requested. *Fix:* complete lines typed before a prompt
+    are discarded and the person is told; three tests with a keyboard that types before or after the prompt, two of which failed
+    before the change, and a check on a real Windows console.
+65. **A report naming a file that the run did not write.** The run report always said generated files were listed in
+    `assembly-manifest`; change scenarios write `change-manifest`. *Caught by:* reading the same brownfield report. *Fix:* the report
+    names the manifest the run actually stored, with a test.

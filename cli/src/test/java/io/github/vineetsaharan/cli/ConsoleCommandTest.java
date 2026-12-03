@@ -29,7 +29,7 @@ class ConsoleCommandTest {
         DemoRunner runner = new DemoRunner(out, workspace -> path -> new BuildResult(true, 0,
                 "[INFO] Tests run: 134, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS", Duration.ofSeconds(1)),
                 Clock.systemUTC(), Sleeper.system());
-        ConsoleReviewer reviewer = new ConsoleReviewer(new ByteArrayInputStream(keystrokes.getBytes(StandardCharsets.UTF_8)), "tester");
+        ConsoleReviewer reviewer = ConsoleReviewer.scripted(new ByteArrayInputStream(keystrokes.getBytes(StandardCharsets.UTF_8)), "tester");
         return runner.runGreenfield(TestRepository.root(), temp.resolve("run"), reviewer, Duration.ofSeconds(60));
     }
 

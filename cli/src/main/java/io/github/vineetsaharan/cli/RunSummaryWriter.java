@@ -1,5 +1,7 @@
 package io.github.vineetsaharan.cli;
 
+import io.github.vineetsaharan.agents.workflow.BrownfieldWorkflows;
+import io.github.vineetsaharan.agents.workflow.SdlcWorkflows;
 import io.github.vineetsaharan.orchestrator.artifact.ArtifactStore;
 import io.github.vineetsaharan.orchestrator.artifact.ArtifactVersion;
 import io.github.vineetsaharan.orchestrator.audit.AuditRecord;
@@ -15,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 /**
  * Writes the engineering summary of a run in Markdown. Every figure comes from the audit log, the artifact store or
@@ -98,7 +101,11 @@ final class RunSummaryWriter {
                         .append(" | ").append(v.inputs().size()).append(" |\n");
             }
         }
-        md.append("\nGenerated source, test and configuration files (listed with hashes in `assembly-manifest`):\n\n");
+        // Greenfield and change runs name their manifest differently, and a run stopped early has neither.
+        String listedIn = Stream.of(BrownfieldWorkflows.CHANGE_MANIFEST, SdlcWorkflows.MANIFEST)
+                .filter(name -> store.names().contains(name))
+                .findFirst().map(name -> " (listed with hashes in `" + name + "`)").orElse("");
+        md.append("\nGenerated source, test and configuration files").append(listedIn).append(":\n\n");
         md.append("| Produced by | Files |\n|---|---|\n");
         generatedFiles.forEach((producer, count) -> md.append("| ").append(producer).append(" | ").append(count).append(" |\n"));
 

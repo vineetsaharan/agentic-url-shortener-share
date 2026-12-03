@@ -24,6 +24,10 @@ import java.util.Set;
  * Asks a person, at the terminal, to answer questions and to approve or reject each request. This is the human checkpoint:
  * nothing waiting for a person proceeds until the reader types an answer, and the answer is recorded under the reader's name.
  *
+ * <p>Only what is typed after a prompt appears may answer it. Lines typed earlier, while a build was running for example, are
+ * thrown away: otherwise they would approve something the person has not been shown. A terminal hands over whole lines only,
+ * so characters typed early without Enter stay on the line and are part of whatever the person then enters.
+ *
  * <p>If input ends (no terminal, closed pipe) the run is safe-stopped rather than approved or answered by default.
  */
 public final class ConsoleReviewer implements Reviewer {
@@ -32,12 +36,24 @@ public final class ConsoleReviewer implements Reviewer {
 
     private final BufferedReader in;
     private final String person;
+    private final boolean discardTypedAhead;
     private volatile boolean open = true;
     private Thread thread;
 
+    /** A person at a keyboard: whatever was typed before a prompt appeared is ignored. */
     public ConsoleReviewer(InputStream input, String person) {
+        this(input, person, true);
+    }
+
+    private ConsoleReviewer(InputStream input, String person, boolean discardTypedAhead) {
         this.in = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
         this.person = person;
+        this.discardTypedAhead = discardTypedAhead;
+    }
+
+    /** A person played from a prepared script, all of which exists before the first prompt. For tests only. */
+    static ConsoleReviewer scripted(InputStream input, String person) {
+        return new ConsoleReviewer(input, person, false);
     }
 
     @Override
@@ -101,6 +117,7 @@ public final class ConsoleReviewer implements Reviewer {
             out.printf("  %d. %s%n", i + 1, options.get(i));
         }
         while (open) {
+            discardTypedAhead(out);
             out.print("> ");
             out.flush();
             String line = readLine();
@@ -153,6 +170,7 @@ public final class ConsoleReviewer implements Reviewer {
             request.planSummary().lines().forEach(line -> out.println("    " + line));
         }
         while (open) {
+            discardTypedAhead(out);
             out.print("[a]pprove  [r]eject  [v N] view artifact N  [s]top run > ");
             out.flush();
             String line = readLine();
@@ -170,6 +188,7 @@ public final class ConsoleReviewer implements Reviewer {
                     out.println("Approved by " + person + ".");
                     return;
                 } else if (lower.equals("r")) {
+                    discardTypedAhead(out);
                     out.print("Reason (sent back to the agent) > ");
                     out.flush();
                     String reason = readLine();
@@ -204,6 +223,24 @@ public final class ConsoleReviewer implements Reviewer {
             out.println("---- end ----");
         } catch (RuntimeException e) {
             out.println("Give an artifact number between 1 and " + proposed.size() + ", for example: v 1");
+        }
+    }
+
+    /** Empties the keyboard buffer of complete lines, and says so, because a silently dropped answer looks like a hang. */
+    private void discardTypedAhead(PrintStream out) {
+        if (!discardTypedAhead) {
+            return;
+        }
+        int ignored = 0;
+        try {
+            while (in.ready() && in.readLine() != null) {
+                ignored++;
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        if (ignored > 0) {
+            out.println("(Ignored " + ignored + " line(s) typed before this question appeared. Please answer now.)");
         }
     }
 

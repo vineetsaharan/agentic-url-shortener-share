@@ -42,7 +42,7 @@ The decisions behind each step, with the alternatives rejected, are D1 to D42 in
 
 | Brief item | Delivered | Where to look |
 |------------|-----------|---------------|
-| Working prototype, runnable end to end | Yes. Followed on a fresh clone with empty caches (Windows 11, JDK 21): the build (728 tests, none skipped; four were added afterwards), all three scenarios, the API and dashboard, the shortener alone and behind the gateway, and the Docker Compose stack all ran as written. Linux and macOS were not tried | [SETUP.md](SETUP.md); `scripts/run-scenario` |
+| Working prototype, runnable end to end | Yes. Followed on a fresh clone with empty caches (Windows 11, JDK 21): the build (728 tests, none skipped; seven were added afterwards), all three scenarios, the API and dashboard, the shortener alone and behind the gateway, and the Docker Compose stack all ran as written. Linux and macOS were not tried | [SETUP.md](SETUP.md); `scripts/run-scenario` |
 | Architecture overview | Yes | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Three scenarios, each showing decomposition, orchestration, validation | Yes | [SCENARIOS.md](SCENARIOS.md), [samples](samples) |
 | Setup instructions | Yes | [SETUP.md](SETUP.md) |
@@ -56,7 +56,7 @@ The decisions behind each step, with the alternatives rejected, are D1 to D42 in
 | Audit-grade observability and traceability | Yes | Hash-chained log, verified on open and in the dashboard |
 | Reliability metrics: success rate, retries, rollbacks, MTTR, latency | Yes | Computed from the audit log; shown in reports and dashboard |
 | **Re-plan when upstream outputs change** | **Partly** | Plan *growth* under approval is used by the ambiguous scenario. Invalidating finished downstream work when an upstream output changes (`outputChanged`) is built and engine-tested but no scenario or screen triggers it |
-| Production-quality code, schemas, tests, docs | Yes, for the shortener and orchestrator | 732 Java tests and 35 dashboard tests |
+| Production-quality code, schemas, tests, docs | Yes, for the shortener and orchestrator | 735 Java tests and 35 dashboard tests |
 | Risks, trade-offs, assumptions, limitations | Yes | Below |
 
 ### The original shortener requirements
@@ -138,6 +138,8 @@ failure instead of theorising, checking CI before calling a push clean, and brea
 11. Accessibility was checked by automated rules in one browser, not by people or screen readers.
 12. Generated code is not isolated. It is built and tested in a separate folder, with the same operating-system access as the program
     that runs it. This must be fixed before a live model writes code.
+13. At the console, lines typed before a prompt are ignored, but characters typed early without Enter stay on the line and are part
+    of what the person then enters.
 
 **A finding that was acted on:** Spring Boot 3.5 and Spring Framework 6.2 appeared to be out of open-source support (their last releases
 were from June 2026), and three CRITICAL Spring Framework advisories had a fix only in Spring Framework 7, that is Spring Boot 4. They

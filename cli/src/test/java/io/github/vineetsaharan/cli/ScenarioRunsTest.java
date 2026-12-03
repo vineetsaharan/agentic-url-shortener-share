@@ -45,7 +45,7 @@ class ScenarioRunsTest {
     }
 
     private static ConsoleReviewer typing(String keystrokes) {
-        return new ConsoleReviewer(new ByteArrayInputStream(keystrokes.getBytes(StandardCharsets.UTF_8)), "tester");
+        return ConsoleReviewer.scripted(new ByteArrayInputStream(keystrokes.getBytes(StandardCharsets.UTF_8)), "tester");
     }
 
     private DemoRunner.Result brownfield(Reviewer reviewer, String name) {
@@ -88,6 +88,8 @@ class ScenarioRunsTest {
                 .contains("`impact-report`").contains("`change-manifest`").contains("`baseline-report`").contains("`build-report`")
                 .contains("Hash chain: verified");
         assertThat(report).as("all code is summarised, not listed file by file").doesNotContain("| `shortener-service/src/main/java");
+        assertThat(report).as("the manifest that is named is the one this run wrote")
+                .contains("(listed with hashes in `change-manifest`)").doesNotContain("assembly-manifest");
     }
 
     // ------------------------------------------------------------ ambiguous: a person at the keyboard
