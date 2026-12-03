@@ -411,3 +411,7 @@ Format: **what was wrong**, **how it was caught**, **fix**.
 65. **A report naming a file that the run did not write.** The run report always said generated files were listed in
     `assembly-manifest`; change scenarios write `change-manifest`. *Caught by:* reading the same brownfield report. *Fix:* the report
     names the manifest the run actually stored, with a test.
+66. **A fix pushed to `main` without the static analysis.** The assistant ran the full build for entry 64's fix but not the
+    `static-analysis` profile that CI also runs, and pushed; SpotBugs rejected reading lines only to count and drop them, and CI was
+    red on `main` for that commit. *Caught by:* watching the CI run. *Fix:* drain character by character; run the same two commands
+    CI runs before pushing, not only the first.
