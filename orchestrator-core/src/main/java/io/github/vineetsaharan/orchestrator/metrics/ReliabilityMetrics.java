@@ -16,8 +16,10 @@ import java.util.Map;
  * @param mttr              mean time from a node's first failure to its eventual success, over nodes that
  *                          recovered; null when none did. Includes any human review time in between.
  * @param endToEndLatency   run start to run finish
- * @param activeLatency     end-to-end latency minus time spent waiting for human approval
- * @param approvalWait      time nodes spent waiting for a human, summed over all nodes
+ * @param activeLatency     end-to-end latency minus the time the run was held up by a person: something was waiting for an
+ *                          approval or an answer and no step was working. Overlapping waits are counted once.
+ * @param approvalWait      time nodes spent waiting for approval, summed over all nodes; steps wait side by side, so this can
+ *                          be longer than the run itself
  * @param gateFailuresByGate how often each gate failed or escalated
  * @param averageNodeDuration mean time per node from first start to success, excluding approval waits
  */

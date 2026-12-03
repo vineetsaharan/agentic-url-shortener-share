@@ -207,7 +207,8 @@ outside the grant fails the attempt.
   head hash somewhere the writer cannot reach is what would make deletion of the tail detectable; the chain alone cannot show that.
 - **Metrics** are computed from the audit log, so they are only as trustworthy as the chain: success rate, node executions, attempts
   and retries, rollbacks and fallbacks, approvals granted and rejected, escalations, safe-stops, mean time to recovery, end-to-end
-  latency with and without time spent waiting for people, and per-node durations.
+  latency with and without time spent waiting for people, and per-node durations. "Waiting for people" is the time the run was
+  held up: something awaited an approval or an answer and no step was working, with overlapping waits counted once.
 - **Run journal.** Working state (the run, the last state of each node, every artifact version) is written to H2 or PostgreSQL as
   things happen, so a restarted service knows its runs. It is written *after* the change it records, so it can only be behind
   reality; a failed write safe-stops the run.

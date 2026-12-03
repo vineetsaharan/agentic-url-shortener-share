@@ -42,7 +42,7 @@ The decisions behind each step, with the alternatives rejected, are D1 to D42 in
 
 | Brief item | Delivered | Where to look |
 |------------|-----------|---------------|
-| Working prototype, runnable end to end | Yes. Followed on a fresh clone with empty caches (Windows 11, JDK 21): the build (728 tests, none skipped; one was added afterwards), all three scenarios, the API and dashboard, the shortener alone and behind the gateway, and the Docker Compose stack all ran as written. Linux and macOS were not tried | [SETUP.md](SETUP.md); `scripts/run-scenario` |
+| Working prototype, runnable end to end | Yes. Followed on a fresh clone with empty caches (Windows 11, JDK 21): the build (728 tests, none skipped; four were added afterwards), all three scenarios, the API and dashboard, the shortener alone and behind the gateway, and the Docker Compose stack all ran as written. Linux and macOS were not tried | [SETUP.md](SETUP.md); `scripts/run-scenario` |
 | Architecture overview | Yes | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Three scenarios, each showing decomposition, orchestration, validation | Yes | [SCENARIOS.md](SCENARIOS.md), [samples](samples) |
 | Setup instructions | Yes | [SETUP.md](SETUP.md) |
@@ -56,7 +56,7 @@ The decisions behind each step, with the alternatives rejected, are D1 to D42 in
 | Audit-grade observability and traceability | Yes | Hash-chained log, verified on open and in the dashboard |
 | Reliability metrics: success rate, retries, rollbacks, MTTR, latency | Yes | Computed from the audit log; shown in reports and dashboard |
 | **Re-plan when upstream outputs change** | **Partly** | Plan *growth* under approval is used by the ambiguous scenario. Invalidating finished downstream work when an upstream output changes (`outputChanged`) is built and engine-tested but no scenario or screen triggers it |
-| Production-quality code, schemas, tests, docs | Yes, for the shortener and orchestrator | 729 Java tests and 35 dashboard tests |
+| Production-quality code, schemas, tests, docs | Yes, for the shortener and orchestrator | 732 Java tests and 35 dashboard tests |
 | Risks, trade-offs, assumptions, limitations | Yes | Below |
 
 ### The original shortener requirements

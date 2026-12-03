@@ -396,3 +396,9 @@ Format: **what was wrong**, **how it was caught**, **fix**.
     are written; the Maven build runs that code with the same access as the program that started it. *Caught by:* reading the build
     runner while estimating what a live model would need. *Fix:* the documents now say it is a folder, not a security boundary, and
     list the missing isolation as a limitation. No code changed.
+63. **A latency figure that could not be true.** "End-to-end latency excluding time waiting for humans" added up every step's
+    approval wait and subtracted the sum from the run's duration. Steps wait side by side, so a run with three approvals open at once
+    reported 0.0 s although its build alone took about 28 s. Time spent answering questions was not subtracted at all. The unit test
+    had only one approval, and the sample runs approve automatically. *Caught by:* the owner running the greenfield scenario by hand
+    and reading the report. *Fix:* only the time when something waits for a person and no step is working is subtracted, with three
+    tests (overlapping approvals, work continuing beside an approval, questions) that failed before the change.

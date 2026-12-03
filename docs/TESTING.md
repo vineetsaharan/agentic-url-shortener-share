@@ -8,14 +8,14 @@ and, as importantly, what they do not.
 
 | Module | Tests | What they cover |
 |--------|------:|-----------------|
-| `orchestrator-core` | 201 | Graph validation, state machine, engine (retries, fallback, rollback, safe-stop, approvals, questions, plan growth, resume), policy rules, audit chain, artifact store, metrics, run journal |
+| `orchestrator-core` | 204 | Graph validation, state machine, engine (retries, fallback, rollback, safe-stop, approvals, questions, plan growth, resume), policy rules, audit chain, artifact store, metrics, run journal |
 | `agents` | 124 | Agent grants, scripted provider, workspace sandbox, codebase and impact analysis, the three scenario workflows end to end with a stubbed build, the dependency allowlist |
 | `cli` | 35 | The shared runner, console reviewer, reports, and crash-and-resume of real scenarios |
 | `orchestrator-api` | 84 | REST API against the real engine, authentication, resume and restart, the JDBC journal; 38 of these are the same tests again on a real PostgreSQL |
 | `shortener-service` | 233 | The product's HTTP API, code generation, caching, analytics, accounts, password policy, risk-based sign-in; 68 of these are the same tests again on a real PostgreSQL |
 | `gateway` | 52 | Routing, token checks, rate limits, trusted headers, failure behaviour, and serving the shortener's web page (the page is also used by hand in a browser; there is no automated browser test of it) |
 | `dashboard` | 35 | Components and the API client, including automated accessibility checks |
-| **Total** | **764** | plus the Gatling load test, which is a gate with its own thresholds |
+| **Total** | **767** | plus the Gatling load test, which is a gate with its own thresholds |
 
 Counts are what the build reports at the time of writing. Run `./mvnw verify` for the current figure.
 

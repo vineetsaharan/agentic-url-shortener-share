@@ -39,7 +39,7 @@ cd agentic-url-shortener-share
 ./mvnw verify          # Windows: .\mvnw.cmd verify
 ```
 
-This compiles all six modules and runs about 729 tests; allow three to five minutes the first time, while dependencies download.
+This compiles all six modules and runs about 732 tests; allow three to five minutes the first time, while dependencies download.
 To build without tests: `./mvnw -DskipTests package`.
 
 **On Windows, clone into a short folder** such as `C:\src`. The repository's own paths are up to 124 characters and the folders a
@@ -267,7 +267,7 @@ with every capability dropped.
 ## 6. Run the tests
 
 ```bash
-./mvnw verify                                  # all Java tests (about 729)
+./mvnw verify                                  # all Java tests (about 732)
 ./mvnw -DskipTests -Pstatic-analysis verify    # static analysis; reports are in <module>/target/spotbugsXml.xml
 cd dashboard && npm ci && npm run test:ci      # 35 dashboard tests incl. axe accessibility checks; needs Chrome
 scripts/run-load-test.sh                       # Windows: scripts\run-load-test.ps1; Gatling against a real shortener

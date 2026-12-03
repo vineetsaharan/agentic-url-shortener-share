@@ -135,6 +135,55 @@ class MetricsCalculatorTest {
     }
 
     @Test
+    void approvalsThatWaitAtTheSameTimeAreSubtractedFromLatencyOnce() {
+        event("run-1", "RUN_STARTED", null, 0);
+        for (String node : List.of("a", "b", "c")) {
+            transition("run-1", node, 1, "READY", "RUNNING");
+        }
+        for (String node : List.of("a", "b", "c")) {
+            transition("run-1", node, 2, "RUNNING", "AWAITING_APPROVAL");
+        }
+        transition("run-1", "a", 10, "AWAITING_APPROVAL", "SUCCEEDED");
+        transition("run-1", "b", 11, "AWAITING_APPROVAL", "SUCCEEDED");
+        transition("run-1", "c", 12, "AWAITING_APPROVAL", "SUCCEEDED");
+        event("run-1", "RUN_FINISHED", null, 15, "status", "SUCCEEDED");
+
+        ReliabilityMetrics metrics = MetricsCalculator.compute(records);
+
+        assertThat(metrics.approvalWait()).isEqualTo(Duration.ofSeconds(27));
+        assertThat(metrics.activeLatency().max()).isEqualTo(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void timeWhenAnotherStepKeepsWorkingIsNotCountedAsWaitingForAPerson() {
+        event("run-1", "RUN_STARTED", null, 0);
+        transition("run-1", "a", 0, "READY", "RUNNING");
+        transition("run-1", "build", 0, "READY", "RUNNING");
+        transition("run-1", "a", 1, "RUNNING", "AWAITING_APPROVAL");
+        transition("run-1", "build", 8, "RUNNING", "SUCCEEDED");
+        transition("run-1", "a", 10, "AWAITING_APPROVAL", "SUCCEEDED");
+        event("run-1", "RUN_FINISHED", null, 10, "status", "SUCCEEDED");
+
+        ReliabilityMetrics metrics = MetricsCalculator.compute(records);
+
+        assertThat(metrics.activeLatency().max()).isEqualTo(Duration.ofSeconds(8));
+    }
+
+    @Test
+    void timeSpentWaitingForAnswersToQuestionsIsWaitingForAPerson() {
+        event("run-1", "RUN_STARTED", null, 0);
+        transition("run-1", "clarify", 0, "READY", "RUNNING");
+        event("run-1", "CLARIFICATION_REQUESTED", "clarify", 1);
+        event("run-1", "CLARIFICATION_ANSWERED", "clarify", 31);
+        transition("run-1", "clarify", 32, "RUNNING", "SUCCEEDED");
+        event("run-1", "RUN_FINISHED", null, 32, "status", "SUCCEEDED");
+
+        ReliabilityMetrics metrics = MetricsCalculator.compute(records);
+
+        assertThat(metrics.activeLatency().max()).isEqualTo(Duration.ofSeconds(2));
+    }
+
+    @Test
     void nodeDurationsExcludeApprovalWaits() {
         twoRuns();
 

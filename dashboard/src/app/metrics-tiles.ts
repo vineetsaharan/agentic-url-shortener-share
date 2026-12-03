@@ -29,7 +29,7 @@ export class MetricsTiles {
       { label: 'Rollbacks', value: String(m.rollbacks) },
       { label: 'Mean time to recover', value: formatDuration(m.mttr) },
       { label: 'End-to-end latency (mean)', value: formatDuration(m.endToEndLatency.mean) },
-      { label: 'Waiting for people', value: formatDuration(m.approvalWait) },
+      { label: 'Approval waits, added up', value: formatDuration(m.approvalWait) },
       { label: 'Approvals (yes / no)', value: `${m.approvalsGranted} / ${m.approvalsRejected}` },
     ];
   });

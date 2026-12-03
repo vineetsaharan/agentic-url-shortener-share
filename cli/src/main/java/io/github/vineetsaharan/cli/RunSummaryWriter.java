@@ -113,7 +113,8 @@ final class RunSummaryWriter {
         md.append("- Mean time to recovery: ").append(metrics.mttr() == null ? "n/a (nothing failed and recovered)" : human(metrics.mttr())).append("\n");
         md.append("- End-to-end latency: ").append(human(metrics.endToEndLatency().max()))
                 .append("; excluding time waiting for humans: ").append(human(metrics.activeLatency().max())).append("\n");
-        md.append("- Time spent waiting for approvals: ").append(human(metrics.approvalWait())).append("\n");
+        md.append("- Time spent waiting for approvals, added up across steps (overlapping waits count more than once): ")
+                .append(human(metrics.approvalWait())).append("\n");
 
         md.append("\n## Audit trail\n\n");
         md.append("- Entries: ").append(audit.size()).append("\n");

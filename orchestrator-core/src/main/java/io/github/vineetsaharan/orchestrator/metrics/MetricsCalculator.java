@@ -6,9 +6,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -30,6 +32,47 @@ public final class MetricsCalculator {
         Duration approvalWaitInEpisode = Duration.ZERO;
     }
 
+    /**
+     * When a run as a whole was held up by a person. Steps wait side by side, so their waits cannot be added up and taken from the
+     * run's duration: the run is held up only while something waits for a person and nothing else is working, counted once.
+     */
+    private static final class RunClock {
+        private final Set<String> working = new HashSet<>();
+        private final Set<String> waiting = new HashSet<>();
+        private Instant last;
+        private Duration heldUp = Duration.ZERO;
+
+        /** Accounts for the time since the previous record, then applies what this record changes. */
+        void observe(AuditRecord record) {
+            if (last != null && working.isEmpty() && !waiting.isEmpty()) {
+                heldUp = heldUp.plus(Duration.between(last, record.timestamp()));
+            }
+            last = record.timestamp();
+            switch (record.type()) {
+                case "NODE_TRANSITION" -> {
+                    String to = record.data().getOrDefault("to", "");
+                    working.remove(record.nodeId());
+                    waiting.remove(record.nodeId());
+                    if (to.equals("RUNNING")) {
+                        working.add(record.nodeId());
+                    } else if (to.equals("AWAITING_APPROVAL")) {
+                        waiting.add(record.nodeId());
+                    }
+                }
+                // A step that asks questions stays RUNNING, but it is the person who is being waited for.
+                case "CLARIFICATION_REQUESTED" -> {
+                    working.remove(record.nodeId());
+                    waiting.add(record.nodeId());
+                }
+                case "CLARIFICATION_ANSWERED" -> {
+                    waiting.remove(record.nodeId());
+                    working.add(record.nodeId());
+                }
+                default -> { }
+            }
+        }
+    }
+
     public static ReliabilityMetrics compute(List<AuditRecord> records) {
         int runsStarted = 0;
         int succeeded = 0;
@@ -47,7 +90,7 @@ public final class MetricsCalculator {
         int safeStops = 0;
 
         Map<String, Instant> runStart = new HashMap<>();
-        Map<String, Duration> runApprovalWait = new HashMap<>();
+        Map<String, RunClock> runClocks = new HashMap<>();
         List<Duration> endToEnd = new ArrayList<>();
         List<Duration> active = new ArrayList<>();
         Duration totalApprovalWait = Duration.ZERO;
@@ -57,6 +100,8 @@ public final class MetricsCalculator {
         Map<NodeKey, NodeTrack> tracks = new HashMap<>();
 
         for (AuditRecord record : records) {
+            RunClock clock = runClocks.computeIfAbsent(record.runId(), key -> new RunClock());
+            clock.observe(record);
             switch (record.type()) {
                 case "RUN_STARTED" -> {
                     runsStarted++;
@@ -72,9 +117,8 @@ public final class MetricsCalculator {
                     Instant start = runStart.get(record.runId());
                     if (start != null) {
                         Duration total = Duration.between(start, record.timestamp());
-                        Duration waited = runApprovalWait.getOrDefault(record.runId(), Duration.ZERO);
                         endToEnd.add(total);
-                        active.add(total.minus(waited).isNegative() ? Duration.ZERO : total.minus(waited));
+                        active.add(total.minus(clock.heldUp).isNegative() ? Duration.ZERO : total.minus(clock.heldUp));
                     }
                 }
                 case "ATTEMPT_STARTED" -> attempts++;
@@ -114,7 +158,6 @@ public final class MetricsCalculator {
                         track.approvalSince = null;
                         track.approvalWaitInEpisode = track.approvalWaitInEpisode.plus(waited);
                         totalApprovalWait = totalApprovalWait.plus(waited);
-                        runApprovalWait.merge(record.runId(), waited, Duration::plus);
                     }
                     if (to.equals("SUCCEEDED")) {
                         if (track.firstFailureAt != null) {
